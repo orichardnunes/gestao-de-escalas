@@ -210,8 +210,7 @@ body{background:var(--s);color:var(--on);font:400 16px/24px var(--font);letter-s
   <div class="ch"><span class="ib"><span class="icon">groups</span></span><div><h2 class="ct">Quem passa e quem pega</h2><div class="cs" id="s2sub"></div></div></div>
   <div class="mu" style="margin-bottom:6px">Quem está escalado (militar que vai passar o serviço)</div><div class="opts" id="lsai"></div>
   <div class="esc2 hide" id="escBox"></div>
-    <div class="mu" style="margin:16px 0 6px">Quem vai pegar o serviço</div>
-  <div class="f" style="margin-bottom:8px"><input type="search" id="busca" placeholder=" " oninput="pintaEntra()" autocomplete="off"><label for="busca">Buscar militar (somente cadastrados)</label></div>
+  <div class="f" style="margin:16px 0 8px"><input type="search" id="busca" placeholder=" " oninput="pintaEntra()" autocomplete="off"><label for="busca">Quem vai pegar o serviço</label></div>
   <div class="opts" id="lentra"></div>
   <div id="permBox" class="hide"><label class="opt" style="margin-top:14px"><input type="checkbox" id="permChk" onchange="permToggle()"><span class="n"><b>Permuta (troca de mão dupla)</b><small>Quem pega também passa um serviço dele para você, em outra data.</small></span></label>
    <div id="permForm" class="hide" style="margin-top:10px;border:1px solid var(--olv);border-radius:12px;padding:12px;background:var(--s)"><div class="mu" style="margin-bottom:10px" id="permT"></div>
@@ -426,12 +425,12 @@ function pintaEscopo(){var bx=$('escBox');if(!escopoOk()){bx.classList.add('hide
 function pintaSai(){var h='';S.dia.sai.forEach(function(x,i){h+=opt(x.nome,x.sub,S.sai===i,'escSai('+i+')','',x.nota?'Serviço já trocado — pegou: '+x.nota:'')});$('lsai').innerHTML=h||'<div class="empty">Sem militares escalados.</div>'}
 function escSai(i){S.perm=null;S.sai=i;S.escopo='ambos';pintaEscopo();if(S.entra!=null&&norm(S.dia.cands[S.entra].nome)===norm(S.dia.sai[i].nome))S.entra=null;pintaSai();pintaEntra();permShow()}
 function pintaEntra(){var q=norm($('busca').value),h='',n=0,ix=[];
- S.dia.cands.forEach(function(x,i){if(S.entra===i)return;if(q?norm(x.nome+' '+(x.sub||'')).indexOf(q)>=0:(x.ok&&ix.length<6))ix.push(i)});
- var lista=(S.entra!=null?[S.entra]:[]).concat(ix.slice(0,q?30:6));
+ S.dia.cands.forEach(function(x,i){if(S.entra===i)return;if(q&&norm(x.nome+' '+(x.sub||'')).indexOf(q)>=0)ix.push(i)}); /* sem sugestões: a lista só aparece depois de digitar */
+ var lista=(S.entra!=null?[S.entra]:[]).concat(ix.slice(0,30));
  lista.forEach(function(i){var x=S.dia.cands[i],fora=x.flags[0]==='fora da escala',rest=x.flags.filter(function(f){return f!=='fora da escala'});
   var t=x.ok?'<span class="tg ok"><span class="icon" style="font-size:14px">check</span>livre</span>':'<span class="tg al" title="'+esc(x.flags.join('; '))+'">'+(fora?'fora da escala':'atenção')+'</span>';
   h+=opt(x.nome,[x.sub||''].concat(rest).filter(Boolean).join(' · '),S.entra===i,'escEntra('+i+')',t)});
- $('lentra').innerHTML=(q?'':'<div class="mu">Sugestões livres — digite acima para buscar qualquer militar cadastrado.</div>')+(h||'<div class="empty">Nenhum militar cadastrado encontrado.</div>')}
+ $('lentra').innerHTML=h||(S.ini&&S.ini.cadOk===false?'<div class="empty">A lista de militares cadastrados não foi carregada'+(S.ini.cadErro?': '+esc(S.ini.cadErro):'')+'. Avise a Seção de Pessoal.</div>':(q?'<div class="empty">Nenhum militar cadastrado encontrado.</div>':''))}
 function escEntra(i){S.entra=i;S.perm=null;pintaEntra();permShow()}
 function mesmoMil(a,b){var x=norm(a),y=norm(b);if(x===y)return true;if(x.replace(SEMG,'')!==y.replace(SEMG,''))return false;var ga=(SEMG.exec(x)||[])[1],gb=(SEMG.exec(y)||[])[1];return !(ga&&gb&&ga.replace(/\s+/g,'')!==gb.replace(/\s+/g,''))}
 function permShow(){var ok=S.sai!=null&&S.entra!=null;$('permBox').classList.toggle('hide',!ok);if(!ok){$('permChk').checked=false;$('permForm').classList.add('hide')}

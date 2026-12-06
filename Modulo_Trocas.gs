@@ -92,7 +92,8 @@ function cadastroMilitares_() {
   CAD_MEMO_ = lista;
   return lista;
 }
-function cadastroMilitaresSeguro_() { try { return cadastroMilitares_(); } catch (e) { Logger.log('Cadastro de militares: ' + e.message); return []; } }
+var CAD_ERRO_ = '';
+function cadastroMilitaresSeguro_() { try { CAD_ERRO_ = ''; return cadastroMilitares_(); } catch (e) { CAD_ERRO_ = e.message; Logger.log('Cadastro de militares: ' + e.message); return []; } }
 function infoTroca_(mes, tipo, hdr, iso) {
   if (tipo === TIPO_EXT_) return infoTrocaExt_(hdr, iso, cadastroMilitaresSeguro_());
   return apiTrocaInfo(mes, tipo, hdr, iso, cadastroMilitaresSeguro_());

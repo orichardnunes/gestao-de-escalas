@@ -150,7 +150,7 @@ function webInicio() {
     avisos: avisosAtivos_(c), agoraMin: hoje.getHours() * 60 + hoje.getMinutes(), urlApp: urlAppTrocas_(), novidades: c.novidades, novidadesVer: c.novidadesVer,
     hoje: ymd_(hoje), min: ymd_(min), fim: meses[meses.length - 1].fim, meses: meses,
     cfg: { titulo: c.titulo, subtitulo: c.subtitulo, biTitulo: c.biTitulo, biIntegral: c.biIntegral, biParcial: c.biParcial, biNota: c.biNota, biSemana: c.biSemana, biExc: c.biExc, escalaUrl: c.escalaUrl, antecedencia: c.antecedencia, visAtiva: c.visEscalas.length > 0 },
-    mil: cad.map(function (x) { return x.full; }), cadOk: cad.length > 0,
+    mil: cad.map(function (x) { return x.full; }), cadOk: cad.length > 0, cadErro: cad.length ? '' : (CAD_ERRO_ || 'a aba "Militares" está vazia'),
     membros: membrosAdm_().filter(function (m) { return m.ativo; }).map(function (m) { return m.nome; })
   };
 }
