@@ -2,8 +2,8 @@
  * MÓDULO BRIGADA 1.0 — Modulo_SincSupervisor.gs
  * Sincroniza as cores entre a escala CMT GD QG AD/1 (aba Grad) e a escala SUPERVISOR DE PRAIA IMBUHY (aba Cndt e Praia), para os militares que estão nas duas.
  * Só a cor muda (o número da célula nunca é alterado):
- *  - afastamento no CMT GD QG (férias, missão, licença, baixado, concurso, exame, fora da escala, apresentação): a mesma cor aparece no Supervisor;
- *  - verde no CMT GD QG (serviço em outra escala): verde no Supervisor;
+ *  - afastamento (férias, missão, licença, baixado, concurso, exame, fora da escala, apresentação) lançado em UMA das duas escalas: a mesma cor aparece na outra (nos dois sentidos);
+ *  - verde (serviço em outra escala) em uma das duas: verde na outra;
  *  - "0" de serviço em uma das duas escalas: verde na outra; "0" nas duas no mesmo dia = vermelho com anotação nas duas.
  * O que o script pintou fica registrado (cor anterior); se a causa some, a cor anterior volta. Cor posta à mão (célula já na cor certa) nunca é mexida.
  * Depende de Codigo.gs, Modulo_Previa.gs e Modulo_VerdesGuarda.gs.
@@ -58,6 +58,17 @@ function sincSupervisorPraia_() {
     function zero(M, r, c) { return num_(M.vals[r][c]) === 0 && !verde(M, r, c) && !afast(M, r, c); }
     function quer(M, sh, r, c, tipo, bg, fg) { desejo[sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)] = { M: M, sh: sh, r: r, c: c, tipo: tipo, bg: bg, fg: fg }; }
 
+    function propria(M, sh, r, c) { /* afastamento ou verde que NÃO foi pintado por esta rotina */
+      var e = estado[sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)];
+      if (e && String(M.bgs[r][c]).toLowerCase() === e[3]) return false;
+      return afast(M, r, c) || verde(M, r, c);
+    }
+    function livre(M, sh, r, c) { return !propria(M, sh, r, c) && num_(M.vals[r][c]) !== 0; }
+    function copia(Mo, Md, shd, ro, rd, c) { /* copia a marca da origem (Mo) para a célula de destino (Md) */
+      if (afast(Mo, ro, c)) { dg.afast++; quer(Md, shd, rd, c, 'c', String(Mo.bgs[ro][c]).toLowerCase(), String(Mo.fgs[ro][c]).toLowerCase()); }
+      else { dg.verde++; quer(Md, shd, rd, c, 'v', String(Md.leg.outra.bg).toLowerCase(), String(Md.leg.outra.fg).toLowerCase()); }
+    }
+
     Bs.rows.forEach(function (Rs) {
       var Rd = linD[nkVG_(Rs.nome)];
       if (!Rd) return;
@@ -67,16 +78,10 @@ function sincSupervisorPraia_() {
         if (zs && zd) { dg.dois++; quer(A, shG, Rs.r, c, 'r', '#ff0000'); quer(C, shC, Rd.r, c, 'r', '#ff0000'); continue; }
         if (zs) { dg.servico++; quer(C, shC, Rd.r, c, 'v', String(C.leg.outra.bg).toLowerCase(), String(C.leg.outra.fg).toLowerCase()); continue; }
         if (zd) { dg.servico++; quer(A, shG, Rs.r, c, 'v', String(A.leg.outra.bg).toLowerCase(), String(A.leg.outra.fg).toLowerCase()); continue; }
-        if (num_(C.vals[Rd.r][c]) === 0 && !afast(C, Rd.r, c)) continue; /* "0" já marcado em outra escala (verde) no Supervisor: não mexe */
-        if (afast(A, Rs.r, c)) {
-          if (afast(C, Rd.r, c) || verde(C, Rd.r, c)) continue; /* o Supervisor já tem uma marca própria */
-          dg.afast++;
-          quer(C, shC, Rd.r, c, 'c', String(A.bgs[Rs.r][c]).toLowerCase(), String(A.fgs[Rs.r][c]).toLowerCase());
-        } else if (verde(A, Rs.r, c)) {
-          if (afast(C, Rd.r, c) || verde(C, Rd.r, c)) continue;
-          dg.verde++;
-          quer(C, shC, Rd.r, c, 'v', String(C.leg.outra.bg).toLowerCase(), String(C.leg.outra.fg).toLowerCase());
-        }
+        /* marcas de verdade (postas à mão): o que o próprio script pintou não conta como marca, senão voltaria para a origem */
+        var mA = propria(A, shG, Rs.r, c), mC = propria(C, shC, Rd.r, c);
+        if (mA && !mC && livre(C, shC, Rd.r, c)) copia(A, C, shC, Rs.r, Rd.r, c); /* CMT GD QG -> Supervisor */
+        else if (mC && !mA && livre(A, shG, Rs.r, c)) copia(C, A, shG, Rd.r, Rs.r, c); /* Supervisor -> CMT GD QG */
       }
     });
   });
