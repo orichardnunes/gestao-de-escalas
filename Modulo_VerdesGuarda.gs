@@ -152,6 +152,7 @@ function sincVerdesGuarda2_(marca) {
   if (!feitos && !Object.keys(desejo).length) avisos.push('Nada a pintar. Lido: QG ' + dg.qg + ' militares (' + dg.escQG + ' com ESCALA), CMT GD ' + dg.cmt + ', Sgt Dia ' + dg.sgt + ' (dias sem Sgt Dia: ' + dg.semSgt + '); zeros: QG ' + dg.zQG + ', CMT GD ' + dg.zCmt + ', Sgt Dia amarelos ' + dg.zSgt + '.');
   var ef = 0;
   try { marca('efetivo dos blocos'); ef = efetivoBlocos_(avisos); } catch (er) { avisos.push('Efetivo dos blocos: ' + er.message); }
+  try { marca('cores do Supervisor de Praia'); var sp = sincSupervisorPraia_(); (sp.avisos || []).forEach(function (w) { if (!/^Nada a sincronizar/.test(w)) avisos.push('Supervisor de Praia: ' + w); }); } catch (er) { avisos.push('Supervisor de Praia: ' + er.message); }
   return { pintados: feitos, restaurados: voltou, avisos: avisos, alvos: Object.keys(desejo).length, efetivo: ef };
 }
 
