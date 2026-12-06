@@ -50,45 +50,45 @@ var CFG = {
 /* ============================================================ MENU */
 function onOpen() {
   var ui = SpreadsheetApp.getUi();
-  ui.createMenu('Módulo Brigada')
+  ui.createMenu('Gestão de Escalas')
     .addItem('🏠 Painel', 'mnuPainel')
     .addSeparator()
-    .addSubMenu(ui.createMenu('✏️ Confecção')
-      .addItem('Adicionar serviços', 'mnuAdicionarServicos')
-      .addItem('Retirar serviços', 'mnuRetirarServicos')
-      .addItem('Troca de serviço', 'mnuTrocaServico')
-      .addItem('📥 Central de trocas', 'mnuCentralTrocas')
-      .addItem('Adicionar afastamento', 'mnuAdicionarAfastamento')
-      .addItem('Adicionar militar', 'mnuAdicionarMilitar')
-      .addItem('Remover / transferir militar', 'mnuMoverMilitar'))
+    .addSubMenu(ui.createMenu('✏️ Escalas')
+      .addItem('➕ Adicionar serviços', 'mnuAdicionarServicos')
+      .addItem('➖ Retirar serviços', 'mnuRetirarServicos')
+      .addItem('🔁 Trocar serviço', 'mnuTrocaServico')
+      .addItem('🩺 Adicionar afastamento', 'mnuAdicionarAfastamento')
+      .addItem('👤 Adicionar militar', 'mnuAdicionarMilitar')
+      .addItem('🚪 Remover / Transferir militar', 'mnuMoverMilitar')
+      .addItem('📥 Central de Trocas', 'mnuCentralTrocas')
+      .addSeparator()
+      .addItem('🔄 Sincronizar escalas de 3º Sgt (Sgt Dia, Gd e Praia)', 'mnuSincronizar3Sgt'))
     .addSubMenu(ui.createMenu('📅 Prévia Semanal')
-      .addItem('Atualizar prévia', 'mnuAtualizarPrevia')
-      .addItem('Sincronizar cores da guarda', 'mnuSincronizarVerdes')
-      .addItem('Sincronizar cores CMT GD → Supervisor de Praia', 'mnuSincronizarSupervisor')
-      .addItem('Adicionar prévia', 'mnuAdicionarPrevia')
-      .addItem('Conferir prévia', 'mnuConferirPrevia')
-      .addItem('Exportar prévia (PDF)', 'mnuExportarPrevia')
-      .addItem('Definir horário da parada diária', 'mnuDefinirParada')
-      .addItem('Gatilho de criação automática', 'mnuGatilhoPrevia'))
+      .addItem('🔃 Atualizar prévia', 'mnuAtualizarPrevia')
+      .addItem('🆕 Adicionar prévia', 'mnuAdicionarPrevia')
+      .addItem('✅ Conferir prévia', 'mnuConferirPrevia')
+      .addItem('📄 Exportar prévia em PDF', 'mnuExportarPrevia')
+      .addItem('⏱️ Definir horário: Parada Diária', 'mnuDefinirParada')
+      .addItem('⏰ Gatilho de criação automática', 'mnuGatilhoPrevia'))
     .addSubMenu(ui.createMenu('🗂️ Abas Mensais')
-      .addItem('Criar abas do próximo mês', 'mnuCriarAbasProximoMes')
-      .addSubMenu(ui.createMenu('📥 Importar Escala')
-        .addItem('Importar via Google Drive', 'mnuImportarDrive')
-        .addItem('Importar via documento', 'mnuImportarDocumento'))
-      .addItem('Configuração de Gatilho Automático', 'mnuConfigGatilho'))
+      .addItem('🗓️ Criar abas do próximo mês', 'mnuCriarAbasProximoMes')
+      .addItem('⚙️ Configuração de gatilho automático', 'mnuConfigGatilho')
+      .addSubMenu(ui.createMenu('📤 Importar escala da guarnição')
+        .addItem('☁️ Importar via Google Drive', 'mnuImportarDrive')
+        .addItem('📎 Importar via documento', 'mnuImportarDocumento')))
     .addSubMenu(ui.createMenu('🔍 Auditagem do Sistema')
       .addItem('📊 Verificação de serviços tirados', 'mnuQuantitativo')
       .addItem('⚖️ Balanceamento do mês', 'mnuBalanceamento')
       .addItem('🧮 Conferência do efetivo', 'mnuConferenciaEfetivo')
       .addItem('✅ Verificação do sistema', 'mnuVerificarSistema'))
     .addSeparator()
-    .addItem('ℹ️ Sobre o Módulo Brigada ' + CFG.VERSAO, 'mnuSobre')
+    .addItem('ℹ️ Sobre a Gestão de Escalas ' + CFG.VERSAO, 'mnuSobre')
     .addToUi();
 }
 
 /* Fase 2 (em desenvolvimento) */
 function emDesenvolvimento_(nome) {
-  SpreadsheetApp.getUi().alert('Módulo Brigada',
+  SpreadsheetApp.getUi().alert('Gestão de Escalas',
     nome + ' ainda está em desenvolvimento (fase 2 do projeto).', SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -575,9 +575,9 @@ function esc_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 /* ============================================================ SOBRE */
 function mnuSobre() {
   var h = '' +
-    '<h2>Módulo Brigada ' + CFG.VERSAO + '</h2>' +
+    '<h2>Gestão de Escalas ' + CFG.VERSAO + '</h2>' +
     '<p>Conjunto de funções que auxilia o S/1 a organizar, confeccionar e conferir as escalas de serviço do 21º GAC na planilha ' +
-    '“Escala do 21º GAC”. Tudo fica no menu <b>Módulo Brigada</b>, depois de “Ajuda”.</p>' +
+    '“Escala do 21º GAC”. Tudo fica no menu <b>Gestão de Escalas</b>, depois de “Ajuda”.</p>' +
     '<h3>Como a planilha é organizada</h3><ul>' +
     '<li>Uma aba por mês e tipo: “&lt;Mês&gt; Grad” e “&lt;Mês&gt; Cndt e Praia” (ex.: Out Grad).</li>' +
     '<li>Cada aba tem blocos (uma escala por bloco: OF DIA, CMT GD, CB GD, SD GD, PoMN, QG AD/1…), uma linha por militar e uma coluna por dia.</li>' +
@@ -639,7 +639,7 @@ function mnuSobre() {
     'Cores e anotações — portões (azul-claro 12h / azul-escuro 24h), CB DIA por posição e trocas de serviço (“*”, nota da célula) — são lidos por script e gravados em colunas ocultas da própria prévia: a cada alteração da planilha (no máximo 1 vez a cada 20 s), a cada 10 min e ao usar Atualizar prévia. Serviços opcionais sem ninguém (Condutor, Controle de acesso, Supervisor e CB DIA com menos vagas) aparecem como X. ' +
     'Sgt Dia, Manobreiro e Atendimento vêm por IMPORTRANGE (tempo real; o Google pede “Permitir acesso” uma vez por arquivo). Of Dia (cor da célula) e as trocas anotadas nesses arquivos são lidos por um gatilho a cada 10 min e ficam em colunas ocultas da prévia; as abas *_CACHE podem ser apagadas depois de Atualizar prévia.</p>' +
     '<h2>✅ Verificação do sistema</h2><p>Confere se todas as funções estão instaladas no projeto, se a legenda foi lida e quais abas mensais existem. Use depois de colar/atualizar o código.</p>';
-  mostrarHtml_(h, 'Sobre o Módulo Brigada', 700, 620);
+  mostrarHtml_(h, 'Sobre a Gestão de Escalas', 700, 620);
 }
 
 /* ============================================================ VERIFICAÇÃO DO SISTEMA */
@@ -649,7 +649,7 @@ function funcoesEsperadas_() {
     'mnuAdicionarServicos', 'mnuRetirarServicos', 'mnuAdicionarAfastamento', 'mnuAdicionarMilitar',
     'mnuPainel', 'mnuBalanceamento', 'apiBalanceamento', 'mnuConferenciaEfetivo', 'apiEfetivoInfo', 'apiEfetivoAplicar', 'recalcPrevisto_', 'mnuTrocaServico', 'apiTrocaInfo', 'apiTroca', 'mnuCentralTrocas', 'apiTrocasEstado', 'apiTrocaDecidir', 'apiTrocasSalvarCfg', 'doGet', 'webSecaoInicio', 'webSecaoPrevia', 'webSecaoDiverg', 'webSecaoAtualizar', 'webSecaoSemanas', 'webSecaoCriar', 'webSecaoPdf', 'webSecaoAbas', 'webSecaoBlocos', 'webSecaoServicos', 'webSecaoAfastamento', 'webSecaoMover', 'webSecaoParadaPrevias', 'webSecaoParadaDias', 'webSecaoParadaSalvar', 'webSecaoGatPrevia', 'webSecaoGatPreviaSalvar', 'webSecaoGatPreviaAtivar', 'webSecaoCriarAbas', 'webSecaoGatAbas', 'webSecaoGatAbasSalvar', 'webSecaoGatAbasOff', 'webSecaoQuantOpcoes', 'webSecaoQuant', 'webSecaoQuantExporta', 'webSecaoBalanc', 'webSecaoEfetivoInfo', 'webSecaoEfetivoAplicar', 'webSecaoMilitar', 'webSecaoImportar', 'webSecaoVerificar', 'webSecaoRemoverPrevias', 'webSecaoEscalasMes', 'webPainelMilitar', 'webCalendario', 'webFila', 'webEfetivo', 'webAfastamentos', 'webExtratoPdf', 'webRiscos', 'webRede', 'webDesempenho', 'webCalorTrocas', 'webUltimasPend', 'atualizarPreviaAposTroca', 'webInicio', 'webDia', 'webSolicitar', 'webAcompanhar', 'webLogin', 'webSair', 'webPendentes', 'webDecidir', 'webPrevia', 'webRelatorio', 'webAuditoria', 'webCfgGet', 'webCfgSalvar', 'aoEditarCentral', 'registrarTroca_', 'decidirTroca_', 'mnuMoverMilitar', 'apiMover', 'mnuExportarPrevia', 'apiExportarPrevia', 'apiPreviasLista', 'mnuConferirPrevia', 'apiConferirPrevia',
     'apiAbas', 'apiBlocos', 'apiServicos', 'apiAfastamento', 'apiMilitar',
-    'mnuAtualizarPrevia', 'mnuAdicionarPrevia', 'mnuDefinirParada', 'mnuGatilhoPrevia', 'gatilhoCriarPrevia', 'apiGatPrevia', 'apiSalvarGatPrevia', 'apiAtivarGatPrevia', 'apiParadaPrevias', 'apiParadaDias', 'apiDefinirParada', 'apiPreviaSemanas', 'apiCriarPrevia', 'atualizarExternosPrevia_', 'preencherPermanencia_', 'garantirLinhaImbuhy_', 'garantirSentinelaDesarmado_', 'infoTrocaExt_', 'gravarNotaExt_', 'blocosExt_', 'preencherCbDia_', 'sincronizarVerdesGuarda_', 'sincVerdesGuarda_', 'efetivoBlocos_', 'sincronizarSupervisorPraia_', 'sincSupervisorPraia_', 'mnuSincronizarSupervisor', 'efFormatacaoCondicional_', 'mnuSincronizarVerdes', 'sincronizarVerdesTrigger', 'atualizarExternosTrigger', 'atualizarTrocasTrigger', 'atualizarTabelasOnChange', 'atualizarTabelasInternas_', 'PREVIA_CAL', 'PREVIA_TROCAS',
+    'mnuAtualizarPrevia', 'mnuAdicionarPrevia', 'mnuDefinirParada', 'mnuGatilhoPrevia', 'gatilhoCriarPrevia', 'apiGatPrevia', 'apiSalvarGatPrevia', 'apiAtivarGatPrevia', 'apiParadaPrevias', 'apiParadaDias', 'apiDefinirParada', 'apiPreviaSemanas', 'apiCriarPrevia', 'atualizarExternosPrevia_', 'preencherPermanencia_', 'garantirLinhaImbuhy_', 'garantirSentinelaDesarmado_', 'infoTrocaExt_', 'gravarNotaExt_', 'blocosExt_', 'preencherCbDia_', 'sincronizarVerdesGuarda_', 'mnuSincronizar3Sgt', 'webSecaoSincSgt', 'sincVerdesGuarda_', 'efetivoBlocos_', 'sincronizarSupervisorPraia_', 'sincSupervisorPraia_', 'mnuSincronizarSupervisor', 'efFormatacaoCondicional_', 'mnuSincronizarVerdes', 'sincronizarVerdesTrigger', 'atualizarExternosTrigger', 'atualizarTrocasTrigger', 'atualizarTabelasOnChange', 'atualizarTabelasInternas_', 'PREVIA_CAL', 'PREVIA_TROCAS',
     'mnuImportarDrive', 'mnuImportarDocumento', 'apiImportarLinhas', 'apiImportarDrive',
     'mnuQuantitativo', 'apiQuantitativo', 'apiExportarQuantitativo', 'calcularQuantitativo_',
     'mnuCriarAbasProximoMes', 'mnuConfigGatilho', 'apiGatAbas', 'apiDesativarGatilho', 'gatilhoCriarAbas', 'apiCriarAbas',
@@ -680,7 +680,7 @@ function mnuVerificarSistema() {
   }
   var props = PropertiesService.getDocumentProperties();
   var gat = props.getProperty('GATILHO'), pend = JSON.parse(props.getProperty('AFAST_PEND') || '[]');
-  var h = '<h3>Verificação do sistema <span class="mu">Módulo Brigada ' + CFG.VERSAO + '</span></h3><div class="cards">' +
+  var h = '<h3>Verificação do sistema <span class="mu">Gestão de Escalas ' + CFG.VERSAO + '</span></h3><div class="cards">' +
     '<div class="card' + (faltam.length ? ' bad' : '') + '"><b>' + (faltam.length ? faltam.length + ' faltando' : '✔ ' + esperadas.length) + '</b><span>funções no projeto</span></div>' +
     '<div class="card"><b>' + meses.length + '</b><span>meses com abas</span></div>' +
     '<div class="card"><b>' + pend.length + '</b><span>afastamentos pendentes</span></div>' +

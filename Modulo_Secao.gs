@@ -168,6 +168,18 @@ function atualizarPreviaSh_(sh) {
   return { alteradas: alteradas, avisos: avisos, pend: p.n, pendLinhas: Object.keys(p.linhas).map(function (k) { return k + ' (' + p.linhas[k].join(', ') + ')'; }) };
 }
 
+/** sincroniza as escalas de 3º Sgt (Sgt Dia, CMT GD QG, CMT GD, Supervisor de Praia): cores, serviços e linha de efetivo */
+function webSecaoSincSgt(tok, obs) {
+  var m = sessao_(tok), lock = LockService.getDocumentLock();
+  lock.waitLock(25000);
+  try {
+    var r = sincVerdesGuarda_();
+    bumpTrocas_();
+    auditar_(m.nome, 'Escalas de 3º Sgt sincronizadas (app)', r.pintados + ' pintada(s) · ' + r.restaurados + ' restaurada(s)' + (obs ? ' · ' + obs : ''));
+    return r;
+  } finally { lock.releaseLock(); }
+}
+
 function webSecaoAtualizar(tok, nome, obs) {
   var m = sessao_(tok), sh = secaoAba_(nome), lock = LockService.getDocumentLock();
   lock.waitLock(25000);

@@ -1,12 +1,12 @@
-# Módulo Brigada 1.0 (Google Apps Script)
+# Gestão de Escalas 1.0 (Google Apps Script)
 
-Menu **Módulo Brigada** para a planilha "Escala do 21º GAC".
+Menu **Gestão de Escalas** para a planilha "Escala do 21º GAC".
 
 ## Instalação
 1. Na planilha: **Extensões → Apps Script**.
 2. Crie/cole os arquivos `Codigo.gs` e `Modulo_Escala.gs` (e, em *Configurações do projeto*, marque "Mostrar arquivo de manifesto" e cole `appsscript.json`).
 3. Salve, recarregue a planilha e autorize no primeiro uso.
-4. Menu **Módulo Brigada → Auditagem → Verificação do sistema** para conferir a instalação.
+4. Menu **Gestão de Escalas → Auditagem → Verificação do sistema** para conferir a instalação.
 
 Teste primeiro numa **cópia** da planilha.
 

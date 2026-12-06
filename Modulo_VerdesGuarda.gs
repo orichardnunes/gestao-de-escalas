@@ -152,8 +152,9 @@ function sincVerdesGuarda2_(marca) {
   if (!feitos && !Object.keys(desejo).length) avisos.push('Nada a pintar. Lido: QG ' + dg.qg + ' militares (' + dg.escQG + ' com ESCALA), CMT GD ' + dg.cmt + ', Sgt Dia ' + dg.sgt + ' (dias sem Sgt Dia: ' + dg.semSgt + '); zeros: QG ' + dg.zQG + ', CMT GD ' + dg.zCmt + ', Sgt Dia amarelos ' + dg.zSgt + '.');
   var ef = 0;
   try { marca('efetivo dos blocos'); ef = efetivoBlocos_(avisos); } catch (er) { avisos.push('Efetivo dos blocos: ' + er.message); }
-  try { marca('cores do Supervisor de Praia'); var sp = sincSupervisorPraia_(); (sp.avisos || []).forEach(function (w) { if (!/^Nada a sincronizar/.test(w)) avisos.push('Supervisor de Praia: ' + w); }); } catch (er) { avisos.push('Supervisor de Praia: ' + er.message); }
-  return { pintados: feitos, restaurados: voltou, avisos: avisos, alvos: Object.keys(desejo).length, efetivo: ef };
+  var spRes = null;
+  try { marca('cores do Supervisor de Praia'); var sp = spRes = sincSupervisorPraia_(); (sp.avisos || []).forEach(function (w) { if (!/^Nada a sincronizar/.test(w)) avisos.push('Supervisor de Praia: ' + w); }); } catch (er) { avisos.push('Supervisor de Praia: ' + er.message); }
+  return { pintados: feitos, restaurados: voltou, avisos: avisos, alvos: Object.keys(desejo).length, efetivo: ef, sp: spRes };
 }
 
 /** menu: roda a sincronização na hora e mostra o resultado (inclusive o que impediu de pintar) */
@@ -164,4 +165,16 @@ function mnuSincronizarVerdes() {
     ui.alert('Cores da guarda (CMT GD QG / CMT GD / Sgt Dia)',
       r.pintados + ' célula(s) pintada(s), ' + r.restaurados + ' restaurada(s); linhas de efetivo atualizadas: ' + (r.efetivo || 0) + '.' + (r.avisos.length ? '\n\nAvisos:\n- ' + r.avisos.join('\n- ') : ''), ui.ButtonSet.OK);
   } catch (e) { ui.alert('Cores da guarda', 'ERRO: ' + e.message, ui.ButtonSet.OK); }
+}
+
+/** menu "Sincronizar escalas de 3º Sgt (Sgt Dia, Gd e Praia)": cores da guarda + Supervisor de Praia + linha de efetivo */
+function mnuSincronizar3Sgt() {
+  var ui = SpreadsheetApp.getUi();
+  try {
+    var r = sincVerdesGuarda_(), sp = r.sp || {};
+    ui.alert('Escalas de 3º Sgt (Sgt Dia, Gd e Praia)',
+      'Sgt Dia / CMT GD QG / CMT GD: ' + r.pintados + ' célula(s) pintada(s), ' + r.restaurados + ' restaurada(s).\n' +
+      'Supervisor de Praia: ' + (sp.copiadas || 0) + ' pintada(s), ' + (sp.restauradas || 0) + ' restaurada(s)' + (sp.diag ? ' (militares nas duas escalas: ' + sp.diag.pares + ')' : '') + '.\n' +
+      'Linhas de efetivo atualizadas: ' + (r.efetivo || 0) + '.' + (r.avisos.length ? '\n\nAvisos:\n- ' + r.avisos.join('\n- ') : ''), ui.ButtonSet.OK);
+  } catch (e) { ui.alert('Escalas de 3º Sgt', 'ERRO: ' + e.message, ui.ButtonSet.OK); }
 }
