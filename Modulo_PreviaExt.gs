@@ -22,7 +22,7 @@ EXT_ANO_SEM_ANO['16EwNWRSbggX2rJQD4Jqw-5DFNaRDVfNRyBuWkMqyZms'] = 2025;
 EXT_ANO_SEM_ANO['1Hy3XYlFacKEutSP4DSuzgtH7WEULxU6s1UpoYNiR8OU'] = 2026;
 var MES_FULL_ = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 var MES_ABR_ = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-var PREVIA_EXT = { OF: { data: 'AL', unid: 'AM', qg: 'AN' }, TRC: { data: 'AP', orig: 'AQ', assume: 'AR', tag: 'AS' }, AT: { data: 'AU', at: 'AV', aux: 'AW' }, MT: { data: 'AY', dia: 'AZ', pomn: 'BA' }, SG: { data: 'BZ', s1: 'CA', s2: 'CB' } };
+var PREVIA_EXT = { OF: { data: 'AL', unid: 'AM', qg: 'AN' }, TRC: { data: 'AP', orig: 'AQ', assume: 'AR', tag: 'AS' }, AT: { data: 'AU', at: 'AV', aux: 'AW', at2: 'AX' }, MT: { data: 'AY', dia: 'AZ', pomn: 'BA' }, SG: { data: 'BZ', s1: 'CA', s2: 'CB' } };
 
 /* ============================================================ ABAS E COLUNAS DOS ARQUIVOS EXTERNOS */
 var CACHE_EXT_ = { ss: {}, dados: {}, mapas: {} };
@@ -290,15 +290,16 @@ function tabelasExternas_(datas) {
         if (t) trc.push([s, p.nome, t.nome + ' *', 'MANOBREIRO']);
       });
     }
-    var A = lerAtend_(dt), nomeAt = '', nomeAux = '';
+    var A = lerAtend_(dt), nomeAt = '', nomeAux = '', nomeAt2 = '';
     if (A) {
       var chA = A.b1.concat(A.b2).map(function (p) { return { key: semAcento_(p.nome), nome: p.nome, sub: '' }; });
       var zA = zerosExt_(A, A.b1), zX = zerosExt_(A, A.b2);
       var qm = function (p) { var t = trocaExt_(A, p, chA); if (t) trc.push([s, p.nome, t.nome + ' *', 'ATENDIMENTO']); return t ? t.nome + ' *' : p.nome; };
       if (zA.length) nomeAt = qm(zA[0]);
+      if (zA.length > 1) nomeAt2 = qm(zA[1]); /* fins de semana: 2 militares (Cb/Sd EP) no Atendimento */
       if (zX.length) nomeAux = qm(zX[0]);
     } else avisos.push('Atendimento: aba/coluna de ' + fmtData_(dt) + ' não encontrada no arquivo.');
-    at.push([s, nomeAt, nomeAux]);
+    at.push([s, nomeAt, nomeAux, nomeAt2]);
     var MT = null;
     try { MT = lerMot_(dt); } catch (e) { avisos.push('Motorista (garagem): ' + e.message); }
     if (!MT) avisos.push('Motorista (garagem): aba de ' + fmtData_(dt) + ' não encontrada no arquivo.');
@@ -311,11 +312,11 @@ function escreverTabelasExternas_(sh, tabelas) {
   var E = PREVIA_EXT;
   sh.getRange(E.OF.data + '1:' + E.OF.qg + '1').setValues([['Of Dia: data', 'Of Dia: Unidade', 'Of Dia: QG AD/1']]);
   sh.getRange(E.TRC.data + '1:' + E.TRC.tag + '1').setValues([['Trocas (arquivos externos): data', 'Quem estava na escala', 'Quem assume (*)', 'Fonte']]);
-  sh.getRange(E.AT.data + '1:' + E.AT.aux + '1').setValues([['Atendimento: data', 'Atendimento', 'Auxiliar Atendimento']]);
+  sh.getRange(E.AT.data + '1:' + E.AT.at2 + '1').setValues([['Atendimento: data', 'Atendimento', 'Auxiliar Atendimento', 'Atendimento (2º militar)']]);
   sh.getRange(E.MT.data + '1:' + E.MT.pomn + '1').setValues([['Motorista (garagem): data', 'Mot Dia', 'Mot PoMN']]);
   sh.getRange(E.MT.data + '2:' + E.MT.pomn + '8').setValues(tabelas.mt);
   sh.getRange(E.OF.data + '2:' + E.OF.qg + '8').setValues(tabelas.of);
-  sh.getRange(E.AT.data + '2:' + E.AT.aux + '8').setValues(tabelas.at);
+  sh.getRange(E.AT.data + '2:' + E.AT.at2 + '8').setValues(tabelas.at);
   sh.getRange('BZ1:CB1').setValues([['Sgt Dia: data', 'Sgt Dia 1ª/2ª BO', 'Sgt Dia BIA C/DMSF']]).setFontWeight('bold').setBackground('#e8eaed').setWrap(true);
   sh.getRange('BZ2:BZ8').setNumberFormat('dd/mm/yyyy');
   sh.getRange('BZ2:CB8').setValues(tabelas.sgt);
@@ -366,8 +367,8 @@ function fxMano_(M, colLetra) {
     'f,FILTER(n,ISNUMBER(v)*(v=0)*ISNA(MATCH(TRIM(n),IFERROR(FILTER($BR$2:$BR$600,$BQ$2:$BQ$600=' + colLetra + '$2),""),0))),nome,TRIM(INDEX(f,1)),' + fxTroca_(colLetra) + '),"PENDENTE")';
 }
 
-function fxAtend_(colLetra, bloco) { /* lê da tabela oculta AU:AW, preenchida pelo script (como o Of Dia) */
-  var E = PREVIA_EXT.AT, c = bloco === 1 ? E.at : E.aux, rng = '$' + c + '$2:$' + c + '$8';
+function fxAtend_(colLetra, bloco) { /* lê da tabela oculta AU:AX (bloco 3 = 2º militar do Atendimento, só fins de semana), preenchida pelo script (como o Of Dia) */
+  var E = PREVIA_EXT.AT, c = bloco === 1 ? E.at : bloco === 3 ? E.at2 : E.aux, rng = '$' + c + '$2:$' + c + '$8';
   var idx = 'INDEX(' + rng + ',MATCH(' + colLetra + '$2,$' + E.data + '$2:$' + E.data + '$8,0))';
   var vazio = bloco === 1 ? '"PENDENTE"' : 'IF(OR(WEEKDAY(' + colLetra + '$2,2)=6,WEEKDAY(' + colLetra + '$2,2)=7),"PENDENTE","X")';
   return '=IFERROR(IF(' + idx + '="",' + vazio + ',' + idx + '),"PENDENTE")';
@@ -472,7 +473,7 @@ function gerarFormulasExternas_(sh, datas) {
   var rOf = linha('SV UNIDADE', 'OF DIA'), rQg = linha('QG AD/1', 'OF DIA'), rMano = linha('SV UNIDADE', 'MANOBREIRO');
   function porRotulo(rot) { var f = mapa.filter(function (m) { return m.label === rot; })[0]; return f ? f.r : null; }
   var rMotDia = linha('SV UNIDADE', 'MOT DIA') || porRotulo('MOT DIA'), rMotPomn = porRotulo('MOT AMBU GU');
-  var rAt = linha('SV UNIDADE', 'ATENDIMENTO'), rAux = linha('SV UNIDADE', 'AUX ATENDIMENTO');
+  var rAt = linha('SV UNIDADE', 'ATENDIMENTO'), rAt2 = linha('SV UNIDADE', 'ATENDIMENTO', 2), rAux = linha('SV UNIDADE', 'AUX ATENDIMENTO');
   var rS1 = linha('SV SUBUNIDADES', 'SGT DIA 1ª/2ª BO'), rS2 = linha('SV SUBUNIDADES', 'SGT DIA BIA C/DMSF');
   datas.forEach(function (dt, i) {
     var col = 3 + i, L = colLetra_(col - 1);
@@ -488,6 +489,7 @@ function gerarFormulasExternas_(sh, datas) {
     ponha(rMotPomn, fxMotorista_(L, 'pomn'), 'MOT AMBU GU (POMN)');
     ponha(rAt, fxAtend_(L, 1), 'ATENDIMENTO');
     ponha(rAux, fxAtend_(L, 2), 'AUX ATENDIMENTO');
+    if (rAt2) ponha(rAt2, fxAtend_(L, 3), 'ATENDIMENTO (2º militar)'); /* linha extra logo abaixo de ATENDIMENTO (fins de semana) */
   });
   escreverPermissoes_(sh);
   return { n: n, avisos: avisos };
