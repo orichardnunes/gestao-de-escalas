@@ -84,6 +84,10 @@ function sinc3SgtCores_(avisos, marca) {
     }
     function verdeManual(M, p) { return p.bg === legBg(M, 'outra'); }
     function servico(M, r, c, p) { return num_(M.vals[r][c]) === 0 && !verdeManual(M, p) && !afastQualquer(M, p); }
+    function neutraOuFora(M, r, c, p) { /* célula livre para receber um afastamento: neutra, ou "fora da escala" (preto), que o afastamento do CMT GD / Sgt Dia substitui */
+      if (num_(M.vals[r][c]) === 0 || verdeManual(M, p)) return false;
+      return !afastQualquer(M, p) || legBg(M, 'fora') === p.bg;
+    }
     function neutra(M, r, c, p) { return num_(M.vals[r][c]) !== 0 && !verdeManual(M, p) && !afastQualquer(M, p); }
     function propriaX(M, sh, r, c) { /* idem, para o arquivo do Sgt Dia (chave com prefixo X) */
       var e = estado['X' + sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)], bg = String(M.bgs[r][c]).toLowerCase(), fg = String(M.fgs[r][c]).toLowerCase();
@@ -117,11 +121,11 @@ function sinc3SgtCores_(avisos, marca) {
           var servS = zg || zc || zq;
           if (zs && servS) quer(C, shC, s.r, c, 'r', S3_VERM_, S3_PRETO_, 'sup');
           else if (!zs && servS && !afastQualquer(C, ps) && !verdeManual(C, ps)) quer(C, shC, s.r, c, 'v', S3_VERDE_, S3_PRETO_, 'sup');
-          else if (!zs && !servS && neutra(C, s.r, c, ps)) {
+          else if (!zs && !servS && neutraOuFora(C, s.r, c, ps)) {
             /* afastamento do CMT GD QG (próprio ou o que ele recebeu do CMT GD / Sgt Dia) */
             var org = null;
             if (q && afastClasse(A, pq)) org = pq;
-            else if (!q || neutra(A, q.r, c, pq)) org = afCm || afSg;
+            else if (!q || neutraOuFora(A, q.r, c, pq)) org = afCm || afSg;
             if (org) quer(C, shC, s.r, c, 'c', org.bg, org.fg, 'sup');
           }
         }
@@ -130,7 +134,7 @@ function sinc3SgtCores_(avisos, marca) {
           var servQ = zg || zc || zs;
           if (zq && servQ) quer(A, shG, q.r, c, 'r', S3_VERM_, S3_PRETO_, 'qg');
           else if (!zq && servQ && !afastQualquer(A, pq) && !verdeManual(A, pq)) quer(A, shG, q.r, c, 'v', S3_VERDE_, S3_PRETO_, 'qg');
-          else if (!zq && !servQ && neutra(A, q.r, c, pq) && (afCm || afSg)) { var o2 = afCm || afSg; quer(A, shG, q.r, c, 'c', o2.bg, o2.fg, 'qg'); }
+          else if (!zq && !servQ && neutraOuFora(A, q.r, c, pq) && (afCm || afSg)) { var o2 = afCm || afSg; quer(A, shG, q.r, c, 'c', o2.bg, o2.fg, 'qg'); }
         }
         /* CMT GD */
         if (cm) {
