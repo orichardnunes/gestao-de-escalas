@@ -94,7 +94,7 @@ function sinc3SgtCores_(avisos, marca) {
       if (e && bg === e[3]) return { bg: String(e[0]).toLowerCase(), fg: String(e[1] || '#000000').toLowerCase() };
       return { bg: bg, fg: fg };
     }
-    /* verde ÓRFÃO: célula verde, SEM número, sem registro da rotina e sem serviço em outra escala naquele dia (resto de uma versão antiga). Volta à cor mais comum das células vazias da mesma coluna. */
+    /* verde ÓRFÃO: célula verde, SEM número, sem registro da rotina, sem serviço em outra escala naquele dia e com outro verde ao lado (resto de uma versão antiga). Volta à cor mais comum das células vazias da mesma coluna. */
     var corPadrao = {};
     function padraoCol(M, B, c) {
       var k = B.hdr + ':' + c;
@@ -110,6 +110,9 @@ function sinc3SgtCores_(avisos, marca) {
     }
     function orfao(M, sh, B, R, c, p, serv) {
       if (serv || !verdeManual(M, p) || M.vals[R.r][c] !== '') return;
+      /* só é tratado como erro quando há outro verde LADO A LADO (dia anterior ou seguinte da mesma linha): um verde isolado e vazio é respeitado */
+      var og = legBg(M, 'outra'), esq = c > colDia_(1) && String(M.bgs[R.r][c - 1]).toLowerCase() === og, dir = c < colDia_(M.nDias) && String(M.bgs[R.r][c + 1]).toLowerCase() === og;
+      if (!esq && !dir) return;
       if (estado[sh.getSheetId() + ':' + (R.r + 1) + ':' + (c + 1)]) return;
       limpar.push({ M: M, r: R.r, c: c, bg: padraoCol(M, B, c) });
     }
