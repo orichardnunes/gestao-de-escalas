@@ -715,7 +715,7 @@ function criarPrevia_(ini) {
   if (!modelo) throw new Error('A aba "Prévia - Modelo" não existe.');
   var nome = nomePrevia_(ini);
   if (ss.getSheetByName(nome)) throw new Error('A aba "' + nome + '" já existe.');
-  var sh = modelo.copyTo(ss), avisos = [];
+  var sh = modelo.copyTo(desembrulhar_(ss)), avisos = []; /* a planilha vem envolvida (ss_ é um proxy); copyTo exige a planilha real */
   try {
     sh.setName(nome);
     sh.showSheet();
