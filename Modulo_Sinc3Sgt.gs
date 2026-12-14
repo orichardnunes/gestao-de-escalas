@@ -125,7 +125,7 @@ function sinc3SgtCores_(avisos, marca) {
             /* afastamento do CMT GD QG (próprio ou o que ele recebeu do CMT GD / Sgt Dia) */
             var org = null;
             if (q && afastClasse(A, pq)) org = pq;
-            else if (!q || neutraOuFora(A, q.r, c, pq)) org = afCm || afSg;
+            else org = afCm || afSg; /* o Supervisor puxa direto as dispensas/afastamentos do CMT GD e do Sgt Dia, seja qual for a cor do CMT GD QG (o preto "fora da escala" do QG ele NÃO puxa) */
             if (org) quer(C, shC, s.r, c, 'c', org.bg, org.fg, 'sup');
           }
         }
