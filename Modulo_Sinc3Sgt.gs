@@ -38,7 +38,7 @@ function s3GravarEstado_(est) {
 
 function sinc3SgtCores_(avisos, marca) {
   marca = marca || function () {};
-  var estado = s3LerEstado_(), desejo = {}, folhas = {}, hoje = new Date(), lerOk = true, pares = 0, dg = { sup: 0, qg: 0, cmt: 0, sgt: 0 };
+  var estado = s3LerEstado_(), desejo = {}, folhas = {}, limpar = [], hoje = new Date(), lerOk = true, pares = 0, dg = { sup: 0, qg: 0, cmt: 0, sgt: 0 };
   var meses = [[hoje.getFullYear(), hoje.getMonth()], [hoje.getFullYear() + (hoje.getMonth() === 11 ? 1 : 0), (hoje.getMonth() + 1) % 12]];
 
   meses.forEach(function (ma) {
@@ -94,6 +94,25 @@ function sinc3SgtCores_(avisos, marca) {
       if (e && bg === e[3]) return { bg: String(e[0]).toLowerCase(), fg: String(e[1] || '#000000').toLowerCase() };
       return { bg: bg, fg: fg };
     }
+    /* verde ÓRFÃO: célula verde, SEM número, sem registro da rotina e sem serviço em outra escala naquele dia (resto de uma versão antiga). Volta à cor mais comum das células vazias da mesma coluna. */
+    var corPadrao = {};
+    function padraoCol(M, B, c) {
+      var k = B.hdr + ':' + c;
+      if (corPadrao[k] != null) return corPadrao[k];
+      var cont = {}, best = '#c9daf8', n = 0;
+      B.rows.forEach(function (R) {
+        var bg = String(M.bgs[R.r][c]).toLowerCase();
+        if (M.vals[R.r][c] !== '' || bg === legBg(M, 'outra')) return;
+        cont[bg] = (cont[bg] || 0) + 1;
+        if (cont[bg] > n) { n = cont[bg]; best = bg; }
+      });
+      return (corPadrao[k] = best);
+    }
+    function orfao(M, sh, B, R, c, p, serv) {
+      if (serv || !verdeManual(M, p) || M.vals[R.r][c] !== '') return;
+      if (estado[sh.getSheetId() + ':' + (R.r + 1) + ':' + (c + 1)]) return;
+      limpar.push({ M: M, r: R.r, c: c, bg: padraoCol(M, B, c) });
+    }
     function quer(M, sh, r, c, tipo, bg, fg, esc, pre) { desejo[(pre || '') + sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)] = { M: M, sh: sh, r: r, c: c, tipo: tipo, bg: bg, fg: fg, esc: esc }; }
 
     for (var d = 1; d <= A.nDias; d++) {
@@ -113,6 +132,9 @@ function sinc3SgtCores_(avisos, marca) {
         var zq = !!q && servico(A, q.r, c, pq), zc = !!cm && servico(A, cm.r, c, pc), zs = !!s && servico(C, s.r, c, ps);
         var zg = !!g && num_(MS.vals[g.r][cs]) === 0 && pg.bg === '#ffff00'; /* Sgt Dia: 0 amarelo = de serviço */
         if (q && s && cm && d === 1) pares++;
+        if (q) orfao(A, shG, Bq, q, c, pq, zg || zc || zs);
+        if (cm) orfao(A, shG, Bc, cm, c, pc, zq || zs);
+        if (s) orfao(C, shC, Bs, s, c, ps, zg || zc || zq);
         /* origem de afastamento para o CMT GD QG: CMT GD e, depois, Sgt Dia */
         var afCm = cm && afastClasse(A, pc) ? pc : null, afSg = g && afastClasse(MS, pg) ? pg : null;
 
@@ -183,6 +205,7 @@ function sinc3SgtCores_(avisos, marca) {
     feitas++;
     dg[x.esc]++;
   });
+  limpar.forEach(function (x) { marcaCel(x.M, x.r, x.c, x.bg, '#000000'); dg.orfaos = (dg.orfaos || 0) + 1; });
   Object.keys(grupos).forEach(function (k) {
     var g = grupos[k];
     try { var rl = envolverAba_(g.sh).getRangeList(g.l); rl.setBackground(g.bg); rl.setFontColor(g.fg); } catch (er) { avisos.push(g.sh.getName() + ': ' + er.message); }
@@ -191,8 +214,9 @@ function sinc3SgtCores_(avisos, marca) {
   var ch = Object.keys(novo);
   if (ch.length > 600) ch.slice(0, ch.length - 600).forEach(function (k) { delete novo[k]; }); /* limite das propriedades */
   s3GravarEstado_(novo);
-  if (!feitas && !Object.keys(desejo).length) avisos.push('Nada a pintar. Militares nas três escalas (QG, CMT GD e Supervisor): ' + pares + '.');
-  return { pintados: feitas, restaurados: voltou, porEscala: dg, pares: pares, alvos: Object.keys(desejo).length };
+  if (limpar.length) avisos.push('Verdes sem serviço em outra escala (resto de versões antigas) devolvidos à cor do dia: ' + limpar.length + '.');
+  if (!feitas && !Object.keys(desejo).length && !limpar.length) avisos.push('Nada a pintar. Militares nas três escalas (QG, CMT GD e Supervisor): ' + pares + '.');
+  return { pintados: feitas, restaurados: voltou, orfaos: limpar.length, porEscala: dg, pares: pares, alvos: Object.keys(desejo).length };
 }
 
 /** limpa as marcas das versões antigas (VG_ESTADO e SP_E*): devolve a cor anterior e apaga os registros. Roda uma vez e some. */
