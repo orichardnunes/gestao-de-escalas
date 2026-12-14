@@ -170,7 +170,7 @@ function atualizarPreviaSh_(sh) {
 /** sincroniza as escalas de 3º Sgt (Sgt Dia, CMT GD QG, CMT GD, Supervisor de Praia): cores, serviços e linha de efetivo */
 function webSecaoSincSgt(tok, obs) {
   var m = sessao_(tok);
-  var r = sincronizarVerdesGuarda_(); /* trava própria (de script): não segura a trava do documento das trocas */
+  var r = sincronizarVerdesGuarda_(25000); /* trava própria (de script): não segura a trava do documento das trocas */
   if (r.pulou) throw new Error('Já existe uma sincronização em andamento. Tente de novo em instantes.');
   bumpTrocas_();
   auditar_(m.nome, 'Escalas de 3º Sgt sincronizadas (app)', r.pintados + ' pintada(s) · ' + r.restaurados + ' restaurada(s)' + (obs ? ' · ' + obs : ''));

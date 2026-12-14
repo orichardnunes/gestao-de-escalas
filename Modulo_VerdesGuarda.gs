@@ -10,9 +10,10 @@
 
 function nkVG_(s) { return semAcento_(String(s || '')).replace(/[^A-Z0-9]/g, ''); }
 
-function sincronizarVerdesGuarda_() {
+/** espera: ms para aguardar outra sincronização em andamento (gatilhos automáticos usam pouco; botões do menu e do app esperam mais) */
+function sincronizarVerdesGuarda_(espera) {
   var lock = LockService.getScriptLock(); /* trava PRÓPRIA da sincronização: a trava do documento é a das trocas/solicitações, que não pode ficar esperando por esta rotina demorada */
-  if (!lock.tryLock(3000)) return { pulou: true, pintados: 0, restaurados: 0, avisos: ['outra execução em andamento; tente de novo em instantes'] };
+  if (!lock.tryLock(espera || 3000)) return { pulou: true, pintados: 0, restaurados: 0, avisos: ['outra execução em andamento; tente de novo em instantes'] };
   try { return sincVerdesGuarda_(); } finally { lock.releaseLock(); }
 }
 
@@ -42,7 +43,7 @@ function sincVerdesGuarda2_(marca) {
 function mnuSincronizar3Sgt() {
   var ui = SpreadsheetApp.getUi();
   try {
-    var r = sincronizarVerdesGuarda_(), pe = r.porEscala || {};
+    var r = sincronizarVerdesGuarda_(40000), pe = r.porEscala || {};
     if (r.pulou) { ui.alert('Escalas de 3º Sgt', 'Já existe uma sincronização em andamento (gatilho automático). Tente de novo em instantes.', ui.ButtonSet.OK); return; }
     ui.alert('Escalas de 3º Sgt (Sgt Dia, Gd e Praia)',
       r.pintados + ' célula(s) pintada(s) (CMT GD QG: ' + (pe.qg || 0) + ' · CMT GD: ' + (pe.cmt || 0) + ' · Supervisor de Praia: ' + (pe.sup || 0) + ' · Sgt Dia: ' + (pe.sgt || 0) + '), ' + r.restaurados + ' restaurada(s).\n' +
