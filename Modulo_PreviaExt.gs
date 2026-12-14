@@ -53,7 +53,7 @@ function dadosAba_(sh) {
   var k = sh.getParent().getId() + '|' + sh.getSheetId();
   if (!CACHE_EXT_.dados[k]) {
     var rg = sh.getDataRange();
-    CACHE_EXT_.dados[k] = { vals: rg.getValues(), bgs: rg.getBackgrounds(), notes: rg.getNotes() };
+    CACHE_EXT_.dados[k] = { vals: rg.getValues(), bgs: rg.getBackgrounds(), fgs: rg.getFontColors(), notes: rg.getNotes() };
   }
   return CACHE_EXT_.dados[k];
 }

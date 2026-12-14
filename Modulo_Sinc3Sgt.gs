@@ -6,8 +6,11 @@
  *    - puxa do CMT GD QG AD/1 as cores de Férias, Dispensa (licença), Missão, Baixa e Apresentação;
  *    - fundo VERDE e fonte PRETA quando o sgt está de serviço ("0" de serviço) no Sgt Dia, no CMT GD ou no CMT GD QG AD/1.
  *  CMT GD QG AD/1 (aba Grad)
- *    - puxa do CMT GD as cores de Férias, Dispensa, Missão, Baixa e Apresentação;
+ *    - puxa do CMT GD e do Sgt Dia as cores de Férias, Dispensa, Missão, Baixa e Apresentação;
  *    - fundo VERDE e fonte PRETA quando o sgt está de serviço no Sgt Dia, no CMT GD ou no Supervisor de Praia Imbuhy.
+ *  SGT DIA (arquivo externo; a cor é escrita nele)
+ *    - fundo VERDE e fonte PRETA quando o sgt está de serviço no CMT GD QG AD/1, no Supervisor de Praia Imbuhy ou no CMT GD.
+ *  Também: o CMT GD QG AD/1 e o Supervisor puxam os afastamentos do Sgt Dia (além dos do CMT GD).
  *  CMT GD (aba Grad)
  *    - fundo VERDE e fonte PRETA quando o sgt está de serviço no CMT GD QG AD/1 ou no Supervisor de Praia Imbuhy.
  *  Se a célula de destino já tem o próprio "0" de serviço no mesmo dia: vermelho com a anotação "Escalado em dois serviço no mesmo dia.".
@@ -35,7 +38,7 @@ function s3GravarEstado_(est) {
 
 function sinc3SgtCores_(avisos, marca) {
   marca = marca || function () {};
-  var estado = s3LerEstado_(), desejo = {}, folhas = {}, hoje = new Date(), lerOk = true, pares = 0, dg = { sup: 0, qg: 0, cmt: 0 };
+  var estado = s3LerEstado_(), desejo = {}, folhas = {}, hoje = new Date(), lerOk = true, pares = 0, dg = { sup: 0, qg: 0, cmt: 0, sgt: 0 };
   var meses = [[hoje.getFullYear(), hoje.getMonth()], [hoje.getFullYear() + (hoje.getMonth() === 11 ? 1 : 0), (hoje.getMonth() + 1) % 12]];
 
   meses.forEach(function (ma) {
@@ -82,21 +85,32 @@ function sinc3SgtCores_(avisos, marca) {
     function verdeManual(M, p) { return p.bg === legBg(M, 'outra'); }
     function servico(M, r, c, p) { return num_(M.vals[r][c]) === 0 && !verdeManual(M, p) && !afastQualquer(M, p); }
     function neutra(M, r, c, p) { return num_(M.vals[r][c]) !== 0 && !verdeManual(M, p) && !afastQualquer(M, p); }
-    function quer(M, sh, r, c, tipo, bg, fg, esc) { desejo[sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)] = { M: M, sh: sh, r: r, c: c, tipo: tipo, bg: bg, fg: fg, esc: esc }; }
+    function propriaX(M, sh, r, c) { /* idem, para o arquivo do Sgt Dia (chave com prefixo X) */
+      var e = estado['X' + sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)], bg = String(M.bgs[r][c]).toLowerCase(), fg = String(M.fgs[r][c]).toLowerCase();
+      if (e && bg === e[3]) return { bg: String(e[0]).toLowerCase(), fg: String(e[1] || '#000000').toLowerCase() };
+      return { bg: bg, fg: fg };
+    }
+    function quer(M, sh, r, c, tipo, bg, fg, esc, pre) { desejo[(pre || '') + sh.getSheetId() + ':' + (r + 1) + ':' + (c + 1)] = { M: M, sh: sh, r: r, c: c, tipo: tipo, bg: bg, fg: fg, esc: esc }; }
 
     for (var d = 1; d <= A.nDias; d++) {
       marca('dia ' + d + ' de ' + shG.getName());
-      var c = colDia_(d), S = null, sgtServ = {};
+      var c = colDia_(d), S = null, sgtPor = {}, MS = null, cs = 0;
       try { S = lerSgt_(new Date(ano, mes, d)); } catch (e) { S = null; }
-      if (S) S.pessoas.forEach(function (p) {
-        var v = S.D.vals[p.r][S.loc.col];
-        if ((v === 0 || v === '0') && String(S.D.bgs[p.r][S.loc.col]).toLowerCase() === '#ffff00') sgtServ[nkVG_(p.nome)] = true; /* Sgt Dia: 0 amarelo = de serviço */
-      });
-      Object.keys(nomes).forEach(function (k) {
-        var q = rQ[k], cm = rC[k], s = rS[k];
+      if (S) {
+        cs = S.loc.col;
+        MS = { vals: S.D.vals, bgs: S.D.bgs, fgs: S.D.fgs, leg: A.leg, notas: S.D.notes, sh: S.loc.sh }; /* a legenda do Sgt Dia usa as mesmas cores da legenda da aba Grad */
+        folhas['X' + S.loc.sh.getSheetId()] = MS;
+        S.pessoas.forEach(function (p) { sgtPor[nkVG_(p.nome)] = p; });
+      }
+      Object.keys(nomes).concat(Object.keys(sgtPor).filter(function (k) { return !nomes[k]; })).forEach(function (k) {
+        var q = rQ[k], cm = rC[k], s = rS[k], g = sgtPor[k];
         var pq = q ? propria(A, shG, q.r, c) : null, pc = cm ? propria(A, shG, cm.r, c) : null, ps = s ? propria(C, shC, s.r, c) : null;
-        var zq = !!q && servico(A, q.r, c, pq), zc = !!cm && servico(A, cm.r, c, pc), zs = !!s && servico(C, s.r, c, ps), zg = !!sgtServ[k];
+        var pg = g ? propriaX(MS, S.loc.sh, g.r, cs) : null;
+        var zq = !!q && servico(A, q.r, c, pq), zc = !!cm && servico(A, cm.r, c, pc), zs = !!s && servico(C, s.r, c, ps);
+        var zg = !!g && num_(MS.vals[g.r][cs]) === 0 && pg.bg === '#ffff00'; /* Sgt Dia: 0 amarelo = de serviço */
         if (q && s && cm && d === 1) pares++;
+        /* origem de afastamento para o CMT GD QG: CMT GD e, depois, Sgt Dia */
+        var afCm = cm && afastClasse(A, pc) ? pc : null, afSg = g && afastClasse(MS, pg) ? pg : null;
 
         /* SUPERVISOR DE PRAIA IMBUHY */
         if (s) {
@@ -104,10 +118,10 @@ function sinc3SgtCores_(avisos, marca) {
           if (zs && servS) quer(C, shC, s.r, c, 'r', S3_VERM_, S3_PRETO_, 'sup');
           else if (!zs && servS && !afastQualquer(C, ps) && !verdeManual(C, ps)) quer(C, shC, s.r, c, 'v', S3_VERDE_, S3_PRETO_, 'sup');
           else if (!zs && !servS && neutra(C, s.r, c, ps)) {
-            /* afastamento do CMT GD QG (próprio dele ou o que ele recebeu do CMT GD) */
+            /* afastamento do CMT GD QG (próprio ou o que ele recebeu do CMT GD / Sgt Dia) */
             var org = null;
-            if (q && afastClasse(A, pq) && S3_AFAST_.indexOf(afastClasse(A, pq)) >= 0) org = pq;
-            else if (q && neutra(A, q.r, c, pq) && cm && afastClasse(A, pc)) org = pc;
+            if (q && afastClasse(A, pq)) org = pq;
+            else if (!q || neutra(A, q.r, c, pq)) org = afCm || afSg;
             if (org) quer(C, shC, s.r, c, 'c', org.bg, org.fg, 'sup');
           }
         }
@@ -116,13 +130,19 @@ function sinc3SgtCores_(avisos, marca) {
           var servQ = zg || zc || zs;
           if (zq && servQ) quer(A, shG, q.r, c, 'r', S3_VERM_, S3_PRETO_, 'qg');
           else if (!zq && servQ && !afastQualquer(A, pq) && !verdeManual(A, pq)) quer(A, shG, q.r, c, 'v', S3_VERDE_, S3_PRETO_, 'qg');
-          else if (!zq && !servQ && neutra(A, q.r, c, pq) && cm && afastClasse(A, pc)) quer(A, shG, q.r, c, 'c', pc.bg, pc.fg, 'qg');
+          else if (!zq && !servQ && neutra(A, q.r, c, pq) && (afCm || afSg)) { var o2 = afCm || afSg; quer(A, shG, q.r, c, 'c', o2.bg, o2.fg, 'qg'); }
         }
         /* CMT GD */
         if (cm) {
           var servC = zq || zs;
           if (zc && servC) quer(A, shG, cm.r, c, 'r', S3_VERM_, S3_PRETO_, 'cmt');
           else if (!zc && servC && !afastQualquer(A, pc) && !verdeManual(A, pc)) quer(A, shG, cm.r, c, 'v', S3_VERDE_, S3_PRETO_, 'cmt');
+        }
+        /* SGT DIA (arquivo externo): verde com fonte preta quando está de serviço no CMT GD QG, no Supervisor ou no CMT GD */
+        if (g) {
+          var servG = zq || zs || zc;
+          if (zg && servG) quer(MS, S.loc.sh, g.r, cs, 'r', S3_VERM_, S3_PRETO_, 'sgt', 'X');
+          else if (!zg && servG && !afastQualquer(MS, pg) && !verdeManual(MS, pg) && num_(MS.vals[g.r][cs]) !== 0) quer(MS, S.loc.sh, g.r, cs, 'v', S3_VERDE_, S3_PRETO_, 'sgt', 'X');
         }
       });
     }
@@ -165,7 +185,7 @@ function sinc3SgtCores_(avisos, marca) {
   });
   notas.forEach(function (n) { try { envolverAba_(n[0].sh).getRange(n[1] + 1, n[2] + 1).setNote(n[3] || ''); } catch (er) { avisos.push('Anotação: ' + er.message); } });
   var ch = Object.keys(novo);
-  if (ch.length > 300) ch.slice(0, ch.length - 300).forEach(function (k) { delete novo[k]; }); /* limite das propriedades */
+  if (ch.length > 600) ch.slice(0, ch.length - 600).forEach(function (k) { delete novo[k]; }); /* limite das propriedades */
   s3GravarEstado_(novo);
   if (!feitas && !Object.keys(desejo).length) avisos.push('Nada a pintar. Militares nas três escalas (QG, CMT GD e Supervisor): ' + pares + '.');
   return { pintados: feitas, restaurados: voltou, porEscala: dg, pares: pares, alvos: Object.keys(desejo).length };
