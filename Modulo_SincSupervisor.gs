@@ -24,8 +24,8 @@ function spGravarEstado_(est) {
 }
 
 function sincronizarSupervisorPraia_() {
-  var lock = LockService.getDocumentLock();
-  if (!lock.tryLock(5000)) return { copiadas: 0, restauradas: 0, avisos: ['outra execução em andamento; tente de novo em instantes'] };
+  var lock = LockService.getScriptLock(); /* não usa a trava do documento (trocas/solicitações) */
+  if (!lock.tryLock(3000)) return { copiadas: 0, restauradas: 0, avisos: ['outra execução em andamento; tente de novo em instantes'] };
   try { return sincSupervisorPraia_(); } finally { lock.releaseLock(); }
 }
 

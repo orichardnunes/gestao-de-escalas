@@ -158,7 +158,6 @@ function atualizarPreviaSh_(sh) {
   try { ss_().setRecalculationInterval(SpreadsheetApp.RecalculationInterval.MINUTE); } catch (e) { /* opcional */ }
   var r = migrarPrevia_(sh);
   alteradas = r.alteradas;
-  try { var vg = sincVerdesGuarda_(); /* sem trava própria: o chamador já segura a trava do documento */ avisos = avisos.concat(vg.avisos || []); } catch (e) { avisos.push('Verdes da guarda: ' + e.message); }
   try { var x = atualizarExternosPrevia_(sh, true); avisos = avisos.concat(x.avisos || []); } catch (e) { avisos.push(e.message); }
   try { atualizarTabelasInternas_(sh); } catch (e) { avisos.push(e.message); }
   try { garantirTriggerExternos_(); } catch (e) { /* o gatilho é opcional */ }
@@ -170,26 +169,25 @@ function atualizarPreviaSh_(sh) {
 
 /** sincroniza as escalas de 3º Sgt (Sgt Dia, CMT GD QG, CMT GD, Supervisor de Praia): cores, serviços e linha de efetivo */
 function webSecaoSincSgt(tok, obs) {
-  var m = sessao_(tok), lock = LockService.getDocumentLock();
-  lock.waitLock(25000);
-  try {
-    var r = sincVerdesGuarda_();
-    bumpTrocas_();
-    auditar_(m.nome, 'Escalas de 3º Sgt sincronizadas (app)', r.pintados + ' pintada(s) · ' + r.restaurados + ' restaurada(s)' + (obs ? ' · ' + obs : ''));
-    return r;
-  } finally { lock.releaseLock(); }
+  var m = sessao_(tok);
+  var r = sincronizarVerdesGuarda_(); /* trava própria (de script): não segura a trava do documento das trocas */
+  if (r.pulou) throw new Error('Já existe uma sincronização em andamento. Tente de novo em instantes.');
+  bumpTrocas_();
+  auditar_(m.nome, 'Escalas de 3º Sgt sincronizadas (app)', r.pintados + ' pintada(s) · ' + r.restaurados + ' restaurada(s)' + (obs ? ' · ' + obs : ''));
+  return r;
 }
 
 function webSecaoAtualizar(tok, nome, obs) {
-  var m = sessao_(tok), sh = secaoAba_(nome), lock = LockService.getDocumentLock();
+  var m = sessao_(tok), sh = secaoAba_(nome), lock = LockService.getDocumentLock(), res;
   lock.waitLock(25000);
   try {
-    var res = atualizarPreviaSh_(sh);
+    res = atualizarPreviaSh_(sh);
     bumpTrocas_();
     auditar_(m.nome, 'Prévia atualizada (app)', sh.getName() + ' · ' + res.alteradas + ' fórmula(s) refeita(s) · pendências: ' + res.pend + (obs ? ' · ' + obs : ''));
     res.nome = sh.getName();
-    return res;
   } finally { lock.releaseLock(); }
+  try { var vg = sincronizarVerdesGuarda_(); if (!vg.pulou) res.avisos = (res.avisos || []).concat(vg.avisos || []); } catch (e) { res.avisos = (res.avisos || []).concat(['Cores da guarda: ' + e.message]); } /* depois de soltar a trava do documento */
+  return res;
 }
 
 function webSecaoSemanas(tok) { sessao_(tok); return apiPreviaSemanas(); }

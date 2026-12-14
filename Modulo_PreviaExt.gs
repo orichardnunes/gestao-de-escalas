@@ -530,8 +530,8 @@ function atualizarTabelasOnChange() {
     if (sh.isSheetHidden()) return; /* inclui a "Prévia - Modelo" */
     try { atualizarTabelasInternas_(sh); } catch (e) { Logger.log(sh.getName() + ': ' + e.message); }
   });
-  /* "0" marcado nas escalas CMT GD QG / CMT GD / Sgt Dia: pinta na hora (no máx. 1x a cada 30 s; o que o próprio script pinta dispara esta rotina de novo, mas sem mudanças não grava nada) */
-  if (agora - Number(props.getProperty('VG_ULT') || 0) >= 30000) {
+  /* "0" marcado nas escalas CMT GD QG / CMT GD / Sgt Dia: pinta na hora (no máx. 1x a cada 90 s; o que o próprio script pinta dispara esta rotina de novo, mas sem mudanças não grava nada) */
+  if (agora - Number(props.getProperty('VG_ULT') || 0) >= 90000) {
     props.setProperty('VG_ULT', String(agora));
     try { sincronizarVerdesGuarda_(); } catch (e) { Logger.log('Verdes da guarda: ' + e.message); }
   }

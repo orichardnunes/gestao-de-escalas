@@ -14,8 +14,8 @@ var VG_VERDE_ = '#00ff00', VG_VERMELHO_ = '#ff0000', VG_MSG_ = 'Escalado em dois
 function nkVG_(s) { return semAcento_(String(s || '')).replace(/[^A-Z0-9]/g, ''); }
 
 function sincronizarVerdesGuarda_() {
-  var lock = LockService.getDocumentLock();
-  if (!lock.tryLock(5000)) return { pulou: true, pintados: 0, restaurados: 0, avisos: ['outra execução em andamento; tente de novo em instantes'] };
+  var lock = LockService.getScriptLock(); /* trava PRÓPRIA da sincronização: a trava do documento é a das trocas/solicitações, que não pode ficar esperando por esta rotina demorada */
+  if (!lock.tryLock(3000)) return { pulou: true, pintados: 0, restaurados: 0, avisos: ['outra execução em andamento; tente de novo em instantes'] };
   try { return sincVerdesGuarda_(); } finally { lock.releaseLock(); }
 }
 
@@ -171,7 +171,8 @@ function mnuSincronizarVerdes() {
 function mnuSincronizar3Sgt() {
   var ui = SpreadsheetApp.getUi();
   try {
-    var r = sincVerdesGuarda_(), sp = r.sp || {};
+    var r = sincronizarVerdesGuarda_(), sp = r.sp || {};
+    if (r.pulou) { ui.alert('Escalas de 3º Sgt', 'Já existe uma sincronização em andamento (gatilho automático). Tente de novo em instantes.', ui.ButtonSet.OK); return; }
     ui.alert('Escalas de 3º Sgt (Sgt Dia, Gd e Praia)',
       'Sgt Dia / CMT GD QG / CMT GD: ' + r.pintados + ' célula(s) pintada(s), ' + r.restaurados + ' restaurada(s).\n' +
       'Supervisor de Praia: ' + (sp.copiadas || 0) + ' pintada(s), ' + (sp.restauradas || 0) + ' restaurada(s)' + (sp.diag ? ' (militares nas duas escalas: ' + sp.diag.pares + ')' : '') + '.\n' +
