@@ -85,6 +85,7 @@ function efEstilo_(rg) {
 
 /** cor ao vivo: previsto > escalado = laranja em negrito; escalado > previsto = vermelho em negrito */
 function efFormatacaoCondicional_(sh, A, linhas) {
+  sh = desembrulhar_(sh); /* planilha real: as colunas já vêm com as colunas extras somadas e setRanges exige Range de verdade */
   var props = PropertiesService.getDocumentProperties(), chave = 'EF_CF_' + sh.getSheetId(), sig = JSON.stringify(linhas) + '|' + A.nDias;
   if (props.getProperty(chave) === sig) return;
   var regras = sh.getConditionalFormatRules().filter(function (r) {
