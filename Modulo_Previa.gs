@@ -549,6 +549,7 @@ function aplicarAlternativas_(sh) {
 /** Troca as referências às abas CAL/TROCAS/ESCALADOS_CACHE por fórmulas locais. Devolve {alteradas, externas[]}. */
 function migrarPrevia_(sh) {
   garantirGradePrevia_(sh);
+  try { formatarDiasVermelhos_(sh); } catch (e) { Logger.log('Formato dos dias vermelhos: ' + e.message); }
   var lr = sh.getLastRow(), forms = sh.getRange(1, 1, lr, 9).getFormulas(), alteradas = 0, externas = {};
   for (var r = 0; r < forms.length; r++) {
     var novos = forms[r].slice(), mudou = false;
@@ -710,6 +711,42 @@ function ajustarCorpoPrevia_(sh, modelo, flags) {
   }
 }
 
+
+/**
+ * Garante a formatação completa de cada dia da prévia conforme o tipo do dia (escala vermelha = sáb, dom e feriado/dia vermelho da aba Grad):
+ *  - cabeçalho (linhas 2 a 5): dia vermelho = fundo vermelho + fonte BRANCA; dia normal = fundo cinza + fonte preta;
+ *  - corpo (da linha 6 para baixo): dia vermelho = fundo rosa claro nas células brancas; dia normal = células rosa voltam a branco.
+ * Só troca cores desse par (branco/rosa, cinza/vermelho); cores de serviço, de pendência e de seção ficam como estão.
+ * Idempotente: roda na criação da prévia e em "Atualizar prévia" (corrige também prévias já criadas).
+ */
+function formatarDiasVermelhos_(sh) {
+  var v = sh.getRange('C2').getValue();
+  if (!(v instanceof Date) || /Modelo/i.test(sh.getName())) return 0;
+  var flags = vermelhoFlags_(v), cabN = PREVIA_COR.CAB_NORMAL, cabV = PREVIA_COR.CAB_VERMELHO, ROSA = '#f4cccc', n = 0;
+  /* cabeçalho */
+  var hr = sh.getRange(2, 3, 4, 7), hb = hr.getBackgrounds(), hf = hr.getFontColors(), mud = false;
+  for (var r = 0; r < 4; r++) for (var j = 0; j < 7; j++) {
+    var bg = String(hb[r][j]).toLowerCase();
+    if (bg !== cabN && bg !== cabV) continue;
+    var nbg = flags[j] ? cabV : cabN, nfg = flags[j] ? '#ffffff' : '#000000';
+    if (bg !== nbg || String(hf[r][j]).toLowerCase() !== nfg) { hb[r][j] = nbg; hf[r][j] = nfg; mud = true; n++; }
+  }
+  if (mud) { hr.setBackgrounds(hb); hr.setFontColors(hf); }
+  /* corpo */
+  var lr = sh.getLastRow();
+  if (lr >= 6) {
+    var bb = sh.getRange(6, 3, lr - 5, 7).getBackgrounds(), rosa = [], branco = [];
+    for (var i = 0; i < bb.length; i++) for (var k = 0; k < 7; k++) {
+      var c = String(bb[i][k]).toLowerCase(), a1 = colLetra_(2 + k) + (6 + i);
+      if (flags[k] && c === '#ffffff') rosa.push(a1);
+      else if (!flags[k] && c === ROSA) branco.push(a1);
+    }
+    if (rosa.length) { sh.getRangeList(rosa).setBackground(ROSA); n += rosa.length; }
+    if (branco.length) { sh.getRangeList(branco).setBackground('#ffffff'); n += branco.length; }
+  }
+  return n;
+}
+
 function criarPrevia_(ini) {
   var ss = ss_(), modelo = ss.getSheetByName('Prévia - Modelo');
   if (!modelo) throw new Error('A aba "Prévia - Modelo" não existe.');
@@ -730,6 +767,7 @@ function criarPrevia_(ini) {
     normais.forEach(function (p) { sh.getRange(p[0], p[1]).setBackground(PREVIA_COR.CAB_NORMAL); });
     sh.getRange(4, 3, 1, 7).setValues([parada]);
     ajustarCorpoPrevia_(sh, modelo, vermelhoFlags_(ini));
+    formatarDiasVermelhos_(sh); /* garante cabeçalho (fonte branca) e corpo (rosa claro) dos dias vermelhos, mesmo que a cópia do Modelo não cubra */
     /* a nova aba fica à frente das outras prévias */
     var primeira = abasPrevia_().filter(function (s) { return s.getSheetId() !== sh.getSheetId() && !s.isSheetHidden(); })[0];
     try { ss.setActiveSheet(sh); ss.moveActiveSheet(primeira ? primeira.getIndex() : ss.getNumSheets()); } catch (e) { Logger.log('Posição da aba: ' + e.message); } /* pelo app (sem planilha aberta) isto pode falhar; a prévia continua válida */
