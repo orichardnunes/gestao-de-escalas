@@ -160,7 +160,7 @@ function PREVIA_CAL(datas, tick) {
  * Militares marcados com "0" VERDE (serviço em outra escala) cuja anotação informa a escala onde estão de serviço no dia (ex.: "Sd Gd QG AD/1", "Cb Dia").
  * Servem para completar essa escala na prévia quando faltar gente (PENDENTE). Guarda em PREVIA_ALT_: [data, escala da anotação (sem acento, maiúscula), "NOME (Ref)"].
  */
-function chaveEscalaNota_(t) { return semAcento_(String(t || '')).replace(/\*/g, ' ').replace(/\s+/g, ' ').trim(); }
+function chaveEscalaNota_(t) { return semAcento_(String(t || '')).replace(/[*"'\u201C\u201D\u2018\u2019]/g, ' ').replace(/\s+/g, ' ').trim(); } /* aspas e asteriscos da anotação não fazem parte do nome da escala */
 
 /** anotação do "0" verde: "ESCALA" ou "ESCALA - NOME" (o militar passou o serviço dessa escala a outro, que é quem a prévia mostra). Devolve {chave, quem}; quem = '' se não houver nome */
 function dividirNotaOutraEscala_(nota) {
@@ -484,7 +484,7 @@ function preencherCbDia_(sh) {
 var ALTERNATIVAS_ALIAS_ = [
   [/^SENTINELA.*DESARMADO/, '^SD GD QG.*DESARMADO', { x: 1 }],
   [/^SENTINELA/, '^(SD GD QG|SENTINELA)', { sem: 'DESARMADO', x: 1 }],
-  [/^(PORTAO|CONTROLE DE ACESSO)/, '^POMN', { x: 1 }],
+  [/^(PORTAO|CONTROLE DE ACESSO)/, '^POMN', {}],
   [/^SUPERVISOR DE PRAIA AO IMB/, '^SUPERVISOR DE PRAIA.*IMB', { x: 1 }],
   [/^SUPERVISOR$/, '^SUPERVISOR DE PRAIA FBRB', { x: 1 }],
   [/^CONDUTOR DE TURISMO/, '^CONDUTOR DE TURISMO', { x: 1 }]
