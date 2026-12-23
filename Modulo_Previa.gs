@@ -384,6 +384,8 @@ function zeroNumerico_(f) { return f.replace(/FILTER\(\s*nomes\s*([,;])\s*valore
 
 /* "0" verde = militar de serviço em outra escala no dia: não conta nesta escala (a lista vem do script, colunas BO:BP) */
 function excluirVerdes_(f) {
+  /* versões antigas do modelo liam a lista de verdes em CF:CG (inexistente nesta grade): aponta para BO:BP */
+  f = f.replace(/\$CG\$2:\$CG\$\d+/g, '$BP$2:$BP$600').replace(/\$CF\$2:\$CF\$\d+/g, '$BO$2:$BO$600');
   if (/IMPORTRANGE/i.test(f) && /ARRAYFORMULA\(IF\(g=/.test(f) && f.indexOf('$BR$2') < 0) { /* só o Manobreiro (fórmula com gm): nos demais arquivos o verde é serviço normal */ /* Sgt Dia / Manobreiro: lista de "0" verdes dos arquivos externos (BQ:BR, gravada na atualização dos externos) */
     var mc = /=([A-Z]+)\$2\)/.exec(f), col = mc ? mc[1] : 'C';
     f = f.replace(/FILTER\(\s*n\s*([,;])\s*ISNUMBER\(v\)\*\(v=0\)\s*\)/g, function (m, sp) {
@@ -484,7 +486,8 @@ function preencherCbDia_(sh) {
 var ALTERNATIVAS_ALIAS_ = [
   [/^SENTINELA.*DESARMADO/, '^SD GD QG.*DESARMADO', { x: 1 }],
   [/^SENTINELA/, '^(SD GD QG|SENTINELA)', { sem: 'DESARMADO', x: 1 }],
-  [/^(PORTAO|CONTROLE DE ACESSO)/, '^POMN', { x: 1 }],
+  [/^PORTAO/, '^POMN', { x: 1 }],
+  [/^CONTROLE DE ACESSO/, '^POMN.*(VERM|CT ESTRADA)', { x: 1 }], /* só quando a anotação cita a escala vermelha (Ct Estrada); "POMN (esc preta)" vale só para os portões */
   [/^SUPERVISOR DE PRAIA AO IMB/, '^SUPERVISOR DE PRAIA.*IMB', { x: 1 }],
   [/^SUPERVISOR$/, '^SUPERVISOR DE PRAIA FBRB', { x: 1 }],
   [/^CONDUTOR DE TURISMO/, '^CONDUTOR DE TURISMO', { x: 1 }]
