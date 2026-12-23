@@ -164,7 +164,7 @@ function chaveEscalaNota_(t) { return semAcento_(String(t || '')).replace(/[*"'\
 
 /** anotação do "0" verde: "ESCALA" ou "ESCALA - NOME" (o militar passou o serviço dessa escala a outro, que é quem a prévia mostra). Devolve {chave, quem}; quem = '' se não houver nome */
 function dividirNotaOutraEscala_(nota) {
-  var t = String(nota || '').replace(/["\u201C\u201D]/g, '').replace(/\s+/g, ' ').trim(), m = /^(.*?)\s+[-\u2013\u2014]\s+(.+)$/.exec(t);
+  var t = String(nota || '').replace(/\s+/g, ' ').trim(), m = /^(.*?)\s+[-\u2013\u2014]\s+(.+)$/.exec(t);
   return m ? { chave: chaveEscalaNota_(m[1]), quem: m[2].trim() } : { chave: chaveEscalaNota_(t), quem: '' };
 }
 
