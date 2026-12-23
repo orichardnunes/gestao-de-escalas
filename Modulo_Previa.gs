@@ -169,17 +169,28 @@ function dividirNotaOutraEscala_(nota) {
 }
 
 function alternativasDia_(ctx, d) {
-  var dia = d.getDate(), c = colDia_(dia), vistos = {};
+  var dia = d.getDate(), c = colDia_(dia), vistos = {}, servico = {}, abas = [];
   [CFG.TIPO_GRAD, CFG.TIPO_CNDT].forEach(function (tipo) {
     var A = carregarAbaPrevia_(ctx, d, tipo);
     if (!A) return;
+    abas.push(A);
+    /* militar com "0" que NÃO é verde em algum bloco (serviço normal nesse dia): a lista de verdes é só por nome, então o verde dele em outro bloco não pode excluí-lo do bloco onde está de serviço */
+    A.blocos.forEach(function (B) {
+      B.rows.forEach(function (R) {
+        if (num_(A.vals[R.r][c]) !== 0 || ehAfastLegenda_(A, R.r, c)) return;
+        var bg = String(A.bgs[R.r][c]).toLowerCase();
+        if (bg !== A.leg.outra.bg && bg !== '#000000') servico[R.nome.replace(/\s+/g, ' ').trim()] = true;
+      });
+    });
+  });
+  abas.forEach(function (A) {
     A.blocos.forEach(function (B) {
       B.rows.forEach(function (R) {
         if (num_(A.vals[R.r][c]) !== 0 || ehAfastLegenda_(A, R.r, c)) return;
         if (String(A.bgs[R.r][c]).toLowerCase() !== A.leg.outra.bg) return;
         var nota = A.notas[R.r][c], dn = dividirNotaOutraEscala_(nota), chave = dn.chave, nome0 = R.nome.replace(/\s+/g, ' ').trim();
         /* qualquer "0" verde (com ou sem anotação): o militar está em outra escala e não conta nesta */
-        if (!vistos['v|' + nome0]) { vistos['v|' + nome0] = true; PREVIA_VERDE_.push([serialData_(d), nome0]); }
+        if (!vistos['v|' + nome0] && !servico[nome0]) { vistos['v|' + nome0] = true; PREVIA_VERDE_.push([serialData_(d), nome0]); }
         if (!chave) return;
         var nome = nome0;
         if (dn.quem) { /* "ESCALA - NOME": quem vai de fato para essa escala é o militar citado depois do traço */
