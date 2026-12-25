@@ -514,10 +514,20 @@ function atualizarExternosPrevia_(sh, comFormulas) {
   return res;
 }
 
-function atualizarExternosTrigger() {
-  abasPrevia_().forEach(function (sh) {
-    if (sh.isSheetHidden() || /Modelo/i.test(sh.getName())) return;
-    try { atualizarTabelasInternas_(sh); atualizarExternosPrevia_(sh, false); } catch (e) { Logger.log(sh.getName() + ': ' + e.message); }
+/** prévias que os gatilhos mantêm: visíveis e com semana não encerrada (vai até o dia seguinte ao último, quando termina o último serviço). “Atualizar prévia” não usa este filtro */
+function previasEmUso_() {
+  var h = new Date(), hoje = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+  return abasPrevia_().filter(function (sh) {
+    if (sh.isSheetHidden() || /Modelo/i.test(sh.getName())) return false;
+    var v = sh.getRange('C2').getValue();
+    return !(v instanceof Date) || new Date(v.getFullYear(), v.getMonth(), v.getDate() + 7) >= hoje;
+  });
+}
+
+/** cores e trocas das escalas da própria planilha e, se pedido, também os arquivos externos */
+function atualizarPreviasEmUso_(comExternos) {
+  previasEmUso_().forEach(function (sh) {
+    try { atualizarTabelasInternas_(sh); if (comExternos) atualizarExternosPrevia_(sh, false); } catch (e) { Logger.log(sh.getName() + ': ' + e.message); }
   });
 }
 
@@ -526,10 +536,7 @@ function atualizarTabelasOnChange() {
   var props = PropertiesService.getDocumentProperties(), agora = Date.now();
   if (agora - Number(props.getProperty('PV_ULT') || 0) < 20000) return;
   props.setProperty('PV_ULT', String(agora));
-  abasPrevia_().forEach(function (sh) {
-    if (sh.isSheetHidden()) return; /* inclui a "Prévia - Modelo" */
-    try { atualizarTabelasInternas_(sh); } catch (e) { Logger.log(sh.getName() + ': ' + e.message); }
-  });
+  atualizarPreviasEmUso_(false);
   /* "0" marcado nas escalas CMT GD QG / CMT GD / Sgt Dia: pinta na hora (no máx. 1x a cada 90 s; o que o próprio script pinta dispara esta rotina de novo, mas sem mudanças não grava nada) */
   if (agora - Number(props.getProperty('VG_ULT') || 0) >= 90000) {
     props.setProperty('VG_ULT', String(agora));
@@ -537,32 +544,25 @@ function atualizarTabelasOnChange() {
   }
 }
 
-/** verde/vermelho entre CMT GD QG, CMT GD e Sgt Dia: gatilho de 5 min (pega mudanças no arquivo do Sgt Dia) */
-function sincronizarVerdesTrigger() {
+/** gatilho único, a cada 5 min: cores e anotações das escalas (editar anotação não dispara "onChange"), arquivos externos (rodada sim, rodada não = 10 min) e cores de 3º Sgt (pega mudanças no arquivo do Sgt Dia) */
+function atualizarTrocasTrigger() {
+  var props = PropertiesService.getDocumentProperties(), ini = Date.now();
+  var ext = ini - Number(props.getProperty('PV_EXT') || 0) >= 480000; /* 8 min: folga para a variação de horário do gatilho */
+  if (ext) props.setProperty('PV_EXT', String(ini));
+  atualizarPreviasEmUso_(ext);
+  if (Date.now() - ini > 180000) return; /* rodada lenta: as cores ficam para a próxima (o Google interrompe em 6 min) */
   try { sincronizarVerdesGuarda_(); } catch (e) { Logger.log('Verdes da guarda: ' + e.message); }
 }
 
-/* cores e anotações (trocas) das escalas da própria planilha: edição de anotação não dispara "onChange", então um gatilho leve a cada 5 min garante o lançamento */
-function atualizarTrocasTrigger() {
-  abasPrevia_().forEach(function (sh) {
-    if (sh.isSheetHidden()) return;
-    try { atualizarTabelasInternas_(sh); } catch (e) { Logger.log(sh.getName() + ': ' + e.message); }
-  });
-}
+/* gatilhos das versões anteriores, hoje dentro de atualizarTrocasTrigger: ao disparar, removem a si mesmos */
+function atualizarExternosTrigger() { garantirTriggerExternos_(); }
+function sincronizarVerdesTrigger() { garantirTriggerExternos_(); }
 
 function garantirTriggerExternos_() {
   var tr = ScriptApp.getProjectTriggers(), novo = false;
-  if (!tr.some(function (t) { return t.getHandlerFunction() === 'atualizarExternosTrigger'; })) {
-    ScriptApp.newTrigger('atualizarExternosTrigger').timeBased().everyMinutes(10).create(); novo = true;
-  }
-  if (!tr.some(function (t) { return t.getHandlerFunction() === 'atualizarTrocasTrigger'; })) {
-    ScriptApp.newTrigger('atualizarTrocasTrigger').timeBased().everyMinutes(5).create(); novo = true;
-  }
-  if (!tr.some(function (t) { return t.getHandlerFunction() === 'sincronizarVerdesTrigger'; })) {
-    ScriptApp.newTrigger('sincronizarVerdesTrigger').timeBased().everyMinutes(5).create(); novo = true;
-  }
-  if (!tr.some(function (t) { return t.getHandlerFunction() === 'atualizarTabelasOnChange'; })) {
-    ScriptApp.newTrigger('atualizarTabelasOnChange').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onChange().create(); novo = true;
-  }
+  function tem(f) { return tr.some(function (t) { return t.getHandlerFunction() === f; }); }
+  if (!tem('atualizarTrocasTrigger')) { ScriptApp.newTrigger('atualizarTrocasTrigger').timeBased().everyMinutes(5).create(); novo = true; }
+  if (!tem('atualizarTabelasOnChange')) { ScriptApp.newTrigger('atualizarTabelasOnChange').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onChange().create(); novo = true; }
+  tr.forEach(function (t) { if (['atualizarExternosTrigger', 'sincronizarVerdesTrigger'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   return novo;
 }

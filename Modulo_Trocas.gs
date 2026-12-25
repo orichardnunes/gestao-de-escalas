@@ -420,8 +420,7 @@ function agendarPrevia_() {
 }
 function atualizarPreviaAposTroca() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'atualizarPreviaAposTroca') ScriptApp.deleteTrigger(t); });
-  try { atualizarTrocasTrigger(); } catch (e) { Logger.log('Prévia após troca: ' + e.message); }
-  try { atualizarExternosTrigger(); } catch (e2) { Logger.log('Prévia (externos) após troca: ' + e2.message); }
+  try { atualizarPreviasEmUso_(true); } catch (e) { Logger.log('Prévia após troca: ' + e.message); }
 }
 
 /** o nº da linha do cabeçalho do bloco (hdr) muda quando alguém insere/apaga linhas na aba (ex.: nova linha-resumo no topo): reencontra o bloco pelo título */

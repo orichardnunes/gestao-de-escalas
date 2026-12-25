@@ -668,6 +668,7 @@ function mnuAtualizarPrevia() {
       '<li><b>Cores e anotações</b> (portões, CB DIA, trocas): a cada alteração da planilha (até 1x a cada 20 s) e a cada 5 min — anotação nova não dispara o aviso de alteração, então pode levar até 5 min ou use “Atualizar prévia”.</li>' +
       '<li><b>Of Dia, Atendimento, Mot Dia, Mot PoMN e trocas dos arquivos externos:</b> lidos por script a cada 10 min' + (novoGatilho ? ' <i>(gatilho criado agora)</i>' : '') + ', ou ao rodar esta função.</li>' +
       '<li><b>Sgt Dia e Manobreiro:</b> IMPORTRANGE em tempo real. Se ficar PENDENTE, clique nas células cinzas J2:J4 da prévia e escolha “Permitir acesso” (uma vez por arquivo).</li>' +
+      '<li><b>Semanas encerradas:</b> a atualização automática para no dia seguinte ao último dia da prévia. Para refazer uma delas, use esta função.</li>' +
       '<li>Em cada prévia, a célula <b>J1</b> (cinza, à direita da tabela) mostra a hora da última atualização feita pelo script.</li></ul></details>' +
       '<button class="p" onclick="google.script.host.close()">OK</button>';
     mostrarHtml_(h, 'Atualizar prévia', 560, 560);
