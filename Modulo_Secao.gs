@@ -153,10 +153,10 @@ function webSecaoDiverg(tok, nome) {
 }
 
 /* ============================================================ ATUALIZAR / CRIAR PRÉVIA */
-function atualizarPreviaSh_(sh) {
+function atualizarPreviaSh_(sh, aoPadrao) {
   var avisos = [], alteradas = 0;
   try { ss_().setRecalculationInterval(SpreadsheetApp.RecalculationInterval.MINUTE); } catch (e) { /* opcional */ }
-  var r = migrarPrevia_(sh);
+  var voltaram = voltarPadraoPrevia_(sh, aoPadrao), r = migrarPrevia_(sh);
   alteradas = r.alteradas;
   try { var x = atualizarExternosPrevia_(sh, true); avisos = avisos.concat(x.avisos || []); } catch (e) { avisos.push(e.message); }
   try { atualizarTabelasInternas_(sh); } catch (e) { avisos.push(e.message); }
@@ -164,7 +164,7 @@ function atualizarPreviaSh_(sh) {
   SpreadsheetApp.flush();
   Utilities.sleep(2500); /* tempo para o IMPORTRANGE carregar */
   var p = pendenciasPrevia_(sh);
-  return { alteradas: alteradas, avisos: avisos, pend: p.n, pendLinhas: Object.keys(p.linhas).map(function (k) { return k + ' (' + p.linhas[k].join(', ') + ')'; }) };
+  return { alteradas: alteradas, voltaram: voltaram, mantidas: manuaisPrevia_(sh).length, avisos: avisos, pend: p.n, pendLinhas: Object.keys(p.linhas).map(function (k) { return k + ' (' + p.linhas[k].join(', ') + ')'; }) };
 }
 
 /** sincroniza as escalas de 3º Sgt (Sgt Dia, CMT GD QG, CMT GD, Supervisor de Praia): cores, serviços e linha de efetivo */
@@ -177,13 +177,20 @@ function webSecaoSincSgt(tok, obs) {
   return r;
 }
 
-function webSecaoAtualizar(tok, nome, obs) {
+/** serviços preenchidos à mão na prévia (o app pergunta se mantém ou volta ao padrão) */
+function webSecaoManuais(tok, nome) {
+  sessao_(tok);
+  return manuaisPrevia_(secaoAba_(nome));
+}
+
+/** aoPadrao: [{r, c, valor}] — células manuais que voltam ao padrão; as demais ficam */
+function webSecaoAtualizar(tok, nome, obs, aoPadrao) {
   var m = sessao_(tok), sh = secaoAba_(nome), lock = LockService.getDocumentLock(), res;
   lock.waitLock(25000);
   try {
-    res = atualizarPreviaSh_(sh);
+    res = atualizarPreviaSh_(sh, aoPadrao);
     bumpTrocas_();
-    auditar_(m.nome, 'Prévia atualizada (app)', sh.getName() + ' · ' + res.alteradas + ' fórmula(s) refeita(s) · pendências: ' + res.pend + (obs ? ' · ' + obs : ''));
+    auditar_(m.nome, 'Prévia atualizada (app)', sh.getName() + ' · ' + res.alteradas + ' fórmula(s) refeita(s) · manuais: ' + res.mantidas + ' mantido(s), ' + res.voltaram + ' ao padrão · pendências: ' + res.pend + (obs ? ' · ' + obs : ''));
     res.nome = sh.getName();
   } finally { lock.releaseLock(); }
   try { var vg = sincronizarVerdesGuarda_(); if (!vg.pulou) res.avisos = (res.avisos || []).concat(vg.avisos || []); } catch (e) { res.avisos = (res.avisos || []).concat(['Cores da guarda: ' + e.message]); } /* depois de soltar a trava do documento */

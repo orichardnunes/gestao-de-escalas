@@ -477,7 +477,7 @@ function gerarFormulasExternas_(sh, datas) {
   var rS1 = linha('SV SUBUNIDADES', 'SGT DIA 1ª/2ª BO'), rS2 = linha('SV SUBUNIDADES', 'SGT DIA BIA C/DMSF');
   datas.forEach(function (dt, i) {
     var col = 3 + i, L = colLetra_(col - 1);
-    function ponha(r, f, nome) { if (r) { sh.getRange(r, col).setFormula(localizarFormula_(f)); n++; } else avisos.push('linha "' + nome + '" não encontrada'); }
+    function ponha(r, f, nome) { if (r) { if (porFormulaPrevia_(sh, r, col, f)) n++; } else avisos.push('linha "' + nome + '" não encontrada'); }
     ponha(rOf, fxOf_(L, false), 'OF DIA');
     ponha(rQg, fxOf_(L, true), 'OF DIA (QG AD/1)');
     var S = lerSgt_(dt);

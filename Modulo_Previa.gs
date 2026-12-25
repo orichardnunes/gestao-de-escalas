@@ -457,7 +457,7 @@ function preencherPermanencia_(sh) {
     if (semAcento_(v[r][0] + ' ' + v[r][1]).indexOf('PERMANENCIA PNR') >= 0) { achou = r + 1; break; }
   }
   if (!achou) return false;
-  for (var c = 0; c < 7; c++) sh.getRange(achou, 3 + c).setFormula(localizarFormula_(ajustarLayoutFormula_(excluirVerdes_(fxPermanencia_(colLetra_(2 + c))))));
+  for (var c = 0; c < 7; c++) porFormulaPrevia_(sh, achou, 3 + c, ajustarLayoutFormula_(excluirVerdes_(fxPermanencia_(colLetra_(2 + c)))));
   return true;
 }
 
@@ -485,7 +485,7 @@ function preencherCbDia_(sh) {
       else if (pos === 3) corpo = 'IF(vg=2,LET(nm,' + R('AC') + ',IF(nm<>"",nm,"PENDENTE")),LET(nm,' + R('AD') + ',' + antigo + '))';
       else corpo = 'LET(nm,' + R(cols[pos - 1]) + ',' + antigo + ')';
       var f = '=IFERROR(LET(k,' + K + ',vg,INDEX($AF$2:$AF$8,k),' + corpo + '),"PENDENTE")';
-      sh.getRange(r + 1, 3 + c).setFormula(localizarFormula_(f));
+      porFormulaPrevia_(sh, r + 1, 3 + c, f);
     }
     n++;
   }
@@ -625,55 +625,178 @@ function pendenciasPrevia_(sh) {
   return out;
 }
 
+/* ============================================================ PREENCHIMENTO MANUAL
+ * Manual = célula de serviço da prévia (C:I, da linha 6 até antes da LEGENDA) com texto digitado onde a "Prévia - Modelo" tem fórmula, ou com texto fixo diferente do Modelo.
+ * As rotinas nunca escrevem por cima de uma célula manual; quem atualiza a prévia escolhe, célula a célula, entre manter e voltar ao padrão (conteúdo do Modelo). */
+var PREVIA_MANUAL_ = {}; /* sheetId → {'linha,coluna': true}, lido uma vez por execução */
+
+function lerGradePrevia_(sh) {
+  sh = desembrulhar_(sh);
+  var n = Math.max(sh.getLastRow() - 5, 1), g = sh.getRange(6, 1, n, 9), v = g.getDisplayValues(), f = g.getFormulas(), fim = v.length, mescl = [];
+  for (var i = 0; i < v.length; i++) if (norm_(v[i][0]) === 'LEGENDA') { fim = i; break; }
+  while (fim > 0 && !v[fim - 1].join('').trim()) fim--;
+  sh.getRange(6, 3, n, 7).getMergedRanges().forEach(function (m) { mescl.push({ r: m.getRow() - 6, n: m.getNumRows(), c: m.getColumn() - 1, k: m.getNumColumns() }); });
+  /* grupos = trechos iniciados por texto na coluna A; servem para casar as linhas com as do Modelo */
+  var grupos = [], vez = {};
+  for (var r = 0; r < fim; r++) {
+    var a = semAcento_(v[r][0]).replace(/\s+/g, ' ').trim();
+    if (a || !grupos.length) { vez[a] = (vez[a] || 0) + 1; grupos.push({ id: a + '#' + vez[a], ini: r, n: 0 }); }
+    grupos[grupos.length - 1].n++;
+  }
+  return { v: v, f: f, fim: fim, mescl: mescl, grupos: grupos };
+}
+
+/** [{r, n, rm, c, linha, dia, valor, padrao}] — r/rm: 1ª linha na prévia e no Modelo; n: linhas do bloco (células mescladas andam juntas) */
+function manuaisPrevia_(sh) {
+  var mod = ss_().getSheetByName('Prévia - Modelo');
+  if (!mod || /Modelo/i.test(sh.getName())) return [];
+  var P = lerGradePrevia_(sh), M = lerGradePrevia_(mod), porId = {}, para = {}, out = [], ini = sh.getRange('C2').getValue();
+  M.grupos.forEach(function (g) { porId[g.id] = g; });
+  P.grupos.forEach(function (g) { var m = porId[g.id]; if (m && m.n === g.n) for (var i = 0; i < g.n; i++) para[g.ini + i] = { rm: m.ini + i, a: g.ini, z: g.ini + g.n - 1 }; });
+  function txt(G, r, c) { return String(G.v[r][c]).replace(/\s+/g, ' ').trim(); }
+  function manual(r, c) {
+    var rm = para[r].rm;
+    if (P.f[r][c]) return false;
+    return M.f[rm][c] ? true : txt(P, r, c) !== txt(M, rm, c);
+  }
+  /* rótulos: seção, escala e posição dentro da escala */
+  var SEC = { 'SV EXTERNOS': 1, 'SV UNIDADE': 1, 'SV SUBUNIDADES': 1, 'QG AD/1': 1, 'POMN': 1 }, rot = [], sec = '', ult = '', pos = 0;
+  for (var q = 0; q < P.fim; q++) {
+    var a = txt(P, q, 0), b = txt(P, q, 1);
+    if (SEC[semAcento_(a)]) { sec = a; ult = b || a; pos = 1; } else if (b || a) { ult = b || a; pos = 1; } else pos++;
+    rot.push((sec && sec !== ult ? sec + ' · ' : '') + ult + (pos > 1 ? ' (' + pos + 'ª linha)' : ''));
+  }
+  for (var c = 2; c < 9; c++) {
+    for (var r = 0; r < P.fim; r++) {
+      if (!para[r]) continue;
+      var d = para[r].rm - r, r0 = r, r1 = r;
+      P.mescl.concat(M.mescl.map(function (x) { return { r: x.r - d, n: x.n, c: x.c, k: x.k }; })).forEach(function (x) {
+        if (c < x.c || c >= x.c + x.k || x.r > r1 || x.r + x.n - 1 < r0) return;
+        r0 = Math.min(r0, x.r); r1 = Math.max(r1, x.r + x.n - 1);
+      });
+      r0 = Math.max(r0, para[r].a, r); r1 = Math.min(r1, para[r].z);
+      var tem = false, val = [], pad = [], auto = false;
+      for (var i = r0; i <= r1; i++) {
+        if (manual(i, c)) tem = true;
+        if (txt(P, i, c)) val.push(txt(P, i, c));
+        if (M.f[i + d][c]) auto = true; else if (txt(M, i + d, c)) pad.push(txt(M, i + d, c));
+      }
+      if (tem) out.push({ r: r0 + 6, n: r1 - r0 + 1, rm: r0 + d + 6, c: c + 1, linha: rot[r0],
+        dia: ini instanceof Date ? CFG.DIAS[new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + c - 2).getDay()] + ' ' + fmtData_(new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + c - 2)).slice(0, 5) : colLetra_(c),
+        valor: val.join(' / ') || '(vazio)', padrao: auto ? 'preenchimento automático' : (pad.join(' / ') || '(vazio)') });
+      r = r1;
+    }
+  }
+  return out.sort(function (x, y) { return x.r - y.r || x.c - y.c; });
+}
+
+/** célula preenchida à mão? (as rotinas consultam antes de escrever) */
+function ehManualPrevia_(sh, r, c) {
+  var id = sh.getSheetId();
+  if (!PREVIA_MANUAL_[id]) {
+    var m = PREVIA_MANUAL_[id] = {};
+    manuaisPrevia_(sh).forEach(function (x) { for (var i = 0; i < x.n; i++) m[(x.r + i) + ',' + x.c] = true; });
+  }
+  return !!PREVIA_MANUAL_[id][r + ',' + c];
+}
+
+/** escreve a fórmula da prévia, respeitando o preenchimento manual */
+function porFormulaPrevia_(sh, r, c, f) {
+  if (ehManualPrevia_(sh, r, c)) return false;
+  sh.getRange(r, c).setFormula(localizarFormula_(f));
+  return true;
+}
+
+/** volta ao padrão as células escolhidas: [{r, c, valor}]. Se a célula mudou depois da pergunta, fica como está. */
+function voltarPadraoPrevia_(sh, escolhas) {
+  if (!Array.isArray(escolhas) || !escolhas.length) return 0;
+  var mod = desembrulhar_(ss_().getSheetByName('Prévia - Modelo')), real = desembrulhar_(sh), n = 0;
+  manuaisPrevia_(sh).forEach(function (x) {
+    if (!escolhas.some(function (e) { return e && Number(e.r) === x.r && Number(e.c) === x.c && String(e.valor) === x.valor; })) return;
+    var alvo = real.getRange(x.r, x.c, x.n, 1);
+    alvo.getMergedRanges().forEach(function (m) { m.breakApart(); });
+    mod.getRange(x.rm, x.c, x.n, 1).copyTo(alvo); /* conteúdo e formato; o fundo branco/rosa do dia é acertado em seguida por formatarDiasVermelhos_ */
+    n++;
+  });
+  delete PREVIA_MANUAL_[sh.getSheetId()];
+  return n;
+}
+
+/** menu: havendo preenchimento manual nas prévias visíveis, pergunta antes; senão atualiza direto */
 function mnuAtualizarPrevia() {
   try {
-    ss_().setRecalculationInterval(SpreadsheetApp.RecalculationInterval.MINUTE);
-    var tot = 0, previas = [], avisos = [], objs = [], ajustes = {};
+    var abas = [];
     abasPrevia_().forEach(function (sh) {
-      var r;
-      try { r = migrarPrevia_(sh); } catch (e) { avisos.push(sh.getName() + ': ' + e.message); return; }
-      tot += r.alteradas;
-      ajustes[sh.getName()] = r.alteradas;
-      try {
-        var x = atualizarExternosPrevia_(sh, true);
-        x.avisos.forEach(function (a) { avisos.push(sh.getName() + ': ' + a); });
-      } catch (e) { avisos.push(sh.getName() + ': ' + e.message); }
-      try { atualizarTabelasInternas_(sh); } catch (e) { avisos.push(sh.getName() + ': ' + e.message); }
-      objs.push(sh);
+      if (sh.isSheetHidden() || /Modelo/i.test(sh.getName())) return;
+      var l = manuaisPrevia_(sh);
+      if (l.length) abas.push({ nome: sh.getName(), itens: l });
     });
-    try { var vg = sincVerdesGuarda_(); (vg.avisos || []).forEach(function (a) { avisos.push('Cores da guarda: ' + a); }); } catch (e) { avisos.push('Cores da guarda: ' + e.message); }
-    var novoGatilho = garantirTriggerExternos_();
-    SpreadsheetApp.flush();
-    Utilities.sleep(2500); /* tempo para o IMPORTRANGE (Sgt Dia e Manobreiro) carregar */
-    objs.forEach(function (sh) { previas.push({ nome: sh.getName(), p: pendenciasPrevia_(sh) }); });
-    var totPend = previas.reduce(function (a, x) { return a + x.p.n; }, 0);
-    var agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm:ss");
-
-    var h = '<h2 style="margin-top:0">Atualizar prévia</h2>' +
-      '<p class="mu">Atualizado em ' + agora + '</p>' +
-      '<div class="cards"><div class="card"><b>' + previas.length + '</b><span>prévia(s) verificada(s)</span></div>' +
-      '<div class="card"><b>' + tot + '</b><span>fórmula(s) ajustada(s)</span></div>' +
-      '<div class="card' + (totPend ? ' bad' : '') + '"><b>' + totPend + '</b><span>célula(s) pendente(s)</span></div></div>';
-    h += totPend ? '<p class="erro"><b>Ainda há pendências.</b> Veja abaixo onde estão.</p>' : '<p class="ok"><b>✔ Prévia atualizada.</b> Nenhuma célula pendente.</p>';
-    previas.forEach(function (x) {
-      h += '<details' + (x.p.n ? ' open' : '') + '><summary>' + esc_(x.nome) + ' — ' + (x.p.n ? '<span class="erro">' + x.p.n + ' pendente(s)</span>' : '<span class="ok">completa</span>') + ' <span class="mu">· ' + (ajustes[x.nome] || 0) + ' fórmula(s) ajustada(s)</span></summary>';
-      var ks = Object.keys(x.p.linhas);
-      if (!ks.length) h += '<p class="mu">Todas as linhas preenchidas.</p>';
-      else { h += '<table><tr><th>Linha</th><th>Dias pendentes</th></tr>'; ks.forEach(function (k) { h += '<tr><td>' + esc_(k) + '</td><td>' + esc_(x.p.linhas[k].join(' · ').replace(/\s+/g, ' ')) + '</td></tr>'; }); h += '</table>'; }
-      h += '</details>';
-    });
-    if (avisos.length) h += '<details open><summary class="erro">⚠ Avisos (' + avisos.length + ')</summary><ul>' + avisos.slice(0, 10).map(function (a) { return '<li>' + esc_(a) + '</li>'; }).join('') + '</ul></details>';
-    h += '<details><summary>Como a prévia se mantém atualizada</summary><ul>' +
-      '<li><b>Escalas da própria planilha:</b> tempo real (fórmulas).</li>' +
-      '<li><b>Cores e anotações</b> (portões, CB DIA, trocas): a cada alteração da planilha (até 1x a cada 20 s) e a cada 5 min — anotação nova não dispara o aviso de alteração, então pode levar até 5 min ou use “Atualizar prévia”.</li>' +
-      '<li><b>Of Dia, Atendimento, Mot Dia, Mot PoMN e trocas dos arquivos externos:</b> lidos por script a cada 10 min' + (novoGatilho ? ' <i>(gatilho criado agora)</i>' : '') + ', ou ao rodar esta função.</li>' +
-      '<li><b>Sgt Dia e Manobreiro:</b> IMPORTRANGE em tempo real. Se ficar PENDENTE, clique nas células cinzas J2:J4 da prévia e escolha “Permitir acesso” (uma vez por arquivo).</li>' +
-      '<li><b>Semanas encerradas:</b> a atualização automática para no dia seguinte ao último dia da prévia. Para refazer uma delas, use esta função.</li>' +
-      '<li>Em cada prévia, a célula <b>J1</b> (cinza, à direita da tabela) mostra a hora da última atualização feita pelo script.</li></ul></details>' +
-      '<button class="p" onclick="google.script.host.close()">OK</button>';
-    mostrarHtml_(h, 'Atualizar prévia', 560, 560);
-
+    if (!abas.length) { mostrarHtml_(relatorioAtualizarPrevia_({}), 'Atualizar prévia', 560, 560); return; }
+    var h = '<style>.sg{white-space:nowrap;text-align:right}.sg label{display:inline-block;margin:0 0 0 4px;border:1px solid #dadce0;border-radius:14px;padding:3px 10px;cursor:pointer;font-size:12px}.sg input{display:none}.sg label:has(input:checked){background:#e8f0fe;border-color:#1a73e8;color:#174ea6;font-weight:600}.gl td{background:#f1f3f4!important;font-weight:600}</style>' +
+      '<div id="q"><h3 style="margin-top:0">Há serviços preenchidos à mão</h3><p class="mu">Escolha o que fazer com cada um. “Padrão” apaga o que foi digitado e volta ao conteúdo da “Prévia - Modelo”.</p>' +
+      '<p><span class="lk" onclick="todos(\'m\')">Manter todos</span><span class="lk" onclick="todos(\'p\')">Todos no padrão</span></p><div id="l"></div>' +
+      '<button class="p" onclick="ir()">Atualizar prévia</button> <button onclick="google.script.host.close()">Cancelar</button></div><div id="out" style="display:none"></div>' + JS_COMUM_ +
+      '<script>var D=' + JSON.stringify(abas).replace(/</g, '\\u003c') + ';' +
+      'var h="";D.forEach(function(a,i){h+="<h4 style=\'margin:12px 0 4px\'>"+esc(a.nome)+"</h4><table>";var g="";a.itens.forEach(function(x,j){if(x.linha!==g){g=x.linha;h+="<tr class=gl><td colspan=3>"+esc(g)+"</td></tr>"}' +
+      'var n="x"+i+"_"+j;h+="<tr><td>"+esc(x.dia)+"</td><td><b>"+esc(x.valor)+"</b><br><small>padrão: "+esc(x.padrao)+"</small></td><td class=sg><label><input type=radio name="+n+" value=m checked>Manter</label><label><input type=radio name="+n+" value=p>Padrão</label></td></tr>"});h+="</table>"});$("l").innerHTML=h;' +
+      'function todos(v){document.querySelectorAll("input[type=radio][value="+v+"]").forEach(function(e){e.checked=true})}' +
+      'function ir(){var e={};D.forEach(function(a,i){e[a.nome]=a.itens.filter(function(x,j){return document.querySelector("input[name=x"+i+"_"+j+"]:checked").value==="p"}).map(function(x){return{r:x.r,c:x.c,valor:x.valor}})});' +
+      '$("q").style.display="none";var o=$("out");o.style.display="block";o.textContent="Atualizando as prévias… (pode levar alguns minutos)";' +
+      'google.script.run.withSuccessHandler(function(r){o.innerHTML=r}).withFailureHandler(falha).apiAtualizarPrevia(e)}</script>';
+    mostrarHtml_(h, 'Atualizar prévia', 600, 600);
   } catch (e) { mostrarErro_('Atualizar prévia', e.message); }
+}
+function apiAtualizarPrevia(escolhas) { return relatorioAtualizarPrevia_(escolhas || {}); }
+
+/** atualiza todas as prévias e devolve o relatório em HTML. escolhas: {nome da aba: [{r, c, valor}]} a voltar ao padrão */
+function relatorioAtualizarPrevia_(escolhas) {
+  ss_().setRecalculationInterval(SpreadsheetApp.RecalculationInterval.MINUTE);
+  var tot = 0, previas = [], avisos = [], objs = [], ajustes = {}, voltaram = 0, mantidas = 0;
+  abasPrevia_().forEach(function (sh) {
+    var r;
+    try { voltaram += voltarPadraoPrevia_(sh, escolhas[sh.getName()]); r = migrarPrevia_(sh); } catch (e) { avisos.push(sh.getName() + ': ' + e.message); return; }
+    tot += r.alteradas;
+    ajustes[sh.getName()] = r.alteradas;
+    try {
+      var x = atualizarExternosPrevia_(sh, true);
+      x.avisos.forEach(function (a) { avisos.push(sh.getName() + ': ' + a); });
+    } catch (e) { avisos.push(sh.getName() + ': ' + e.message); }
+    try { atualizarTabelasInternas_(sh); } catch (e) { avisos.push(sh.getName() + ': ' + e.message); }
+    if (!sh.isSheetHidden()) mantidas += manuaisPrevia_(sh).length;
+    objs.push(sh);
+  });
+  try { var vg = sincVerdesGuarda_(); (vg.avisos || []).forEach(function (a) { avisos.push('Cores da guarda: ' + a); }); } catch (e) { avisos.push('Cores da guarda: ' + e.message); }
+  var novoGatilho = garantirTriggerExternos_();
+  SpreadsheetApp.flush();
+  Utilities.sleep(2500); /* tempo para o IMPORTRANGE (Sgt Dia e Manobreiro) carregar */
+  objs.forEach(function (sh) { previas.push({ nome: sh.getName(), p: pendenciasPrevia_(sh) }); });
+  var totPend = previas.reduce(function (a, x) { return a + x.p.n; }, 0);
+  var agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm:ss");
+
+  var h = '<h2 style="margin-top:0">Atualizar prévia</h2>' +
+    '<p class="mu">Atualizado em ' + agora + '</p>' +
+    '<div class="cards"><div class="card"><b>' + previas.length + '</b><span>prévia(s) verificada(s)</span></div>' +
+    '<div class="card"><b>' + tot + '</b><span>fórmula(s) ajustada(s)</span></div>' +
+    '<div class="card' + (totPend ? ' bad' : '') + '"><b>' + totPend + '</b><span>célula(s) pendente(s)</span></div></div>';
+  h += totPend ? '<p class="erro"><b>Ainda há pendências.</b> Veja abaixo onde estão.</p>' : '<p class="ok"><b>✔ Prévia atualizada.</b> Nenhuma célula pendente.</p>';
+  if (mantidas || voltaram) h += '<p class="mu">Preenchimento manual: ' + mantidas + ' mantido(s) · ' + voltaram + ' voltou(aram) ao padrão.</p>';
+  previas.forEach(function (x) {
+    h += '<details' + (x.p.n ? ' open' : '') + '><summary>' + esc_(x.nome) + ' — ' + (x.p.n ? '<span class="erro">' + x.p.n + ' pendente(s)</span>' : '<span class="ok">completa</span>') + ' <span class="mu">· ' + (ajustes[x.nome] || 0) + ' fórmula(s) ajustada(s)</span></summary>';
+    var ks = Object.keys(x.p.linhas);
+    if (!ks.length) h += '<p class="mu">Todas as linhas preenchidas.</p>';
+    else { h += '<table><tr><th>Linha</th><th>Dias pendentes</th></tr>'; ks.forEach(function (k) { h += '<tr><td>' + esc_(k) + '</td><td>' + esc_(x.p.linhas[k].join(' · ').replace(/\s+/g, ' ')) + '</td></tr>'; }); h += '</table>'; }
+    h += '</details>';
+  });
+  if (avisos.length) h += '<details open><summary class="erro">⚠ Avisos (' + avisos.length + ')</summary><ul>' + avisos.slice(0, 10).map(function (a) { return '<li>' + esc_(a) + '</li>'; }).join('') + '</ul></details>';
+  h += '<details><summary>Como a prévia se mantém atualizada</summary><ul>' +
+    '<li><b>Escalas da própria planilha:</b> tempo real (fórmulas).</li>' +
+    '<li><b>Cores e anotações</b> (portões, CB DIA, trocas): a cada alteração da planilha (até 1x a cada 20 s) e a cada 5 min — anotação nova não dispara o aviso de alteração, então pode levar até 5 min ou use “Atualizar prévia”.</li>' +
+    '<li><b>Of Dia, Atendimento, Mot Dia, Mot PoMN e trocas dos arquivos externos:</b> lidos por script a cada 10 min' + (novoGatilho ? ' <i>(gatilho criado agora)</i>' : '') + ', ou ao rodar esta função.</li>' +
+    '<li><b>Sgt Dia e Manobreiro:</b> IMPORTRANGE em tempo real. Se ficar PENDENTE, clique nas células cinzas J2:J4 da prévia e escolha “Permitir acesso” (uma vez por arquivo).</li>' +
+    '<li><b>Semanas encerradas:</b> a atualização automática para no dia seguinte ao último dia da prévia. Para refazer uma delas, use esta função.</li>' +
+    '<li>Em cada prévia, a célula <b>J1</b> (cinza, à direita da tabela) mostra a hora da última atualização feita pelo script.</li></ul></details>' +
+    '<button class="p" onclick="google.script.host.close()">OK</button>';
+  return h;
 }
 
 function vermelhoParaData_(dt) {
@@ -1038,7 +1161,7 @@ function mnuGatilhoPrevia() {
 /** linha "SUPERVISOR DE PRAIA AO IMBUHY" acima de PERMANÊNCIA PNR BRB: o militar do bloco da aba Cndt e Praia nos dias de serviço do 21º GAC (laranja na linha-resumo da aba Grad), PENDENTE se faltar militar e X nos demais.
  * Cria a linha se ainda não existir; sempre refaz as fórmulas. */
 function garantirLinhaImbuhy_(sh) {
-  var lr = sh.getLastRow(), v = sh.getRange(1, 1, lr, 2).getValues(), rPnr = 0, rImb = 0;
+  var lr = sh.getLastRow(), v = sh.getRange(1, 1, lr, 2).getValues(), rPnr = 0, rImb = 0, nova = false;
   for (var r = 0; r < lr; r++) {
     var a = semAcento_(String(v[r][0] || v[r][1] || '')).replace(/\s+/g, ' ').trim();
     if (!rPnr && /^PERMANENCIA PNR/.test(a)) rPnr = r + 1;
@@ -1047,14 +1170,15 @@ function garantirLinhaImbuhy_(sh) {
   if (!rImb) {
     if (!rPnr) return false; /* prévia sem a linha de permanência: não há onde ancorar */
     sh.insertRowBefore(rPnr);
-    rImb = rPnr;
+    rImb = rPnr; nova = true;
     sh.getRange(rImb, 1, 1, 9).clearContent();
     sh.getRange(rImb, 1).setValue(IMBUHY_ROTULO_);
+    delete PREVIA_MANUAL_[sh.getSheetId()]; /* as linhas de baixo desceram */
   }
   for (var c = 0; c < 7; c++) {
     var L = colLetra_(2 + c);
     var f = '=IFERROR(INDEX($BI$2:$BI$8,MATCH(' + L + '$2,$BG$2:$BG$8,0)),"X")';
-    sh.getRange(rImb, 3 + c).setFormula(localizarFormula_(f));
+    if (nova) sh.getRange(rImb, 3 + c).setFormula(localizarFormula_(f)); else porFormulaPrevia_(sh, rImb, 3 + c, f);
   }
   return true;
 }
@@ -1076,7 +1200,7 @@ function garantirSentinelaDesarmado_(sh) {
       var L = colLetra_(2 + c);
       var f = '=IFERROR(LET(d,' + L + '$2,i,MATCH(d,$BS$2:$BS$8,0),lar,INDEX($O$2:$O$8,MATCH(d,$L$2:$L$8,0)),req,INDEX($BT$2:$BT$8,i),nm,INDEX($' + cols[k] + '$2:$' + cols[k] + '$8,i),' +
         'IF(NOT(lar),"X",IF(nm<>"",nm,IF(' + (k + 1) + '<=req,"PENDENTE","X")))),"PENDENTE")';
-      sh.getRange(lin, 3 + c).setFormula(localizarFormula_(f));
+      porFormulaPrevia_(sh, lin, 3 + c, f);
     }
   });
   return true;
