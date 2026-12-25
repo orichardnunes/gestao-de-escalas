@@ -717,7 +717,7 @@ function ajustarCorpoPrevia_(sh, modelo, flags) {
 /**
  * Garante a formatação completa de cada dia da prévia conforme o tipo do dia (escala vermelha = sáb, dom e feriado/dia vermelho da aba Grad):
  *  - cabeçalho (linhas 2 a 5): dia vermelho = fundo vermelho + fonte BRANCA; dia normal = fundo cinza + fonte preta;
- *  - corpo (da linha 6 para baixo): dia vermelho = fundo rosa claro nas células brancas; dia normal = células rosa voltam a branco.
+ *  - corpo (da linha 6 até a última de serviço, antes da LEGENDA): dia vermelho = fundo rosa claro nas células brancas; dia normal = células rosa voltam a branco.
  * Só troca cores desse par (branco/rosa, cinza/vermelho); cores de serviço, de pendência e de seção ficam como estão.
  * Idempotente: roda na criação da prévia e em "Atualizar prévia" (corrige também prévias já criadas).
  */
@@ -738,10 +738,15 @@ function formatarDiasVermelhos_(sh) {
   var lr = sh.getLastRow();
   if (lr >= 6) {
     var bb = sh.getRange(6, 3, lr - 5, 7).getBackgrounds(), rosa = [], branco = [];
+    /* o corpo termina na última linha de serviço: a linha vazia acima da LEGENDA e o que vem abaixo ficam brancos */
+    var tx = sh.getRange(6, 1, lr - 5, 9).getDisplayValues(), fim = tx.length;
+    for (var q = 0; q < tx.length; q++) if (norm_(tx[q][0]) === 'LEGENDA') { fim = q; break; }
+    if (fim < tx.length) while (fim > 0 && !tx[fim - 1].join('').trim()) fim--;
     for (var i = 0; i < bb.length; i++) for (var k = 0; k < 7; k++) {
       var c = String(bb[i][k]).toLowerCase(), a1 = colLetra_(2 + k) + (6 + i);
-      if (flags[k] && c === '#ffffff') rosa.push(a1);
-      else if (!flags[k] && c === ROSA) branco.push(a1);
+      var verm = flags[k] && i < fim;
+      if (verm && c === '#ffffff') rosa.push(a1);
+      else if (!verm && c === ROSA) branco.push(a1);
     }
     if (rosa.length) { sh.getRangeList(rosa).setBackground(ROSA); n += rosa.length; }
     if (branco.length) { sh.getRangeList(branco).setBackground('#ffffff'); n += branco.length; }
