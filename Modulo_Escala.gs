@@ -153,7 +153,7 @@ function planejarServicos_(A, pr, proxA, antA) {
     if (!V) return;
     V.blocos.forEach(function (VB) {
       var bi = -1;
-      A.blocos.forEach(function (B, i) { if (bi < 0 && B.titulo === VB.titulo) bi = i; });
+      A.blocos.forEach(function (B, i) { if (bi < 0 && tituloPadrao_(B.titulo) === tituloPadrao_(VB.titulo)) bi = i; });
       VB.rows.forEach(function (VR) {
         for (var dv = 1; dv <= V.nDias; dv++) {
           if (!participa_(V, VB, VR, dv) || num_(V.vals[VR.r][colDia_(dv)]) !== 0) continue;
@@ -339,7 +339,7 @@ function planejarServicos_(A, pr, proxA, antA) {
 
 function proxLinha_(P, B, R) {
   for (var i = 0; i < P.blocos.length; i++) {
-    if (P.blocos[i].titulo !== B.titulo) continue;
+    if (tituloPadrao_(P.blocos[i].titulo) !== tituloPadrao_(B.titulo)) continue;
     for (var j = 0; j < P.blocos[i].rows.length; j++) if (P.blocos[i].rows[j].key === R.key) return { B: P.blocos[i], R: P.blocos[i].rows[j] };
   }
   return null;
@@ -485,7 +485,7 @@ function alvosAfast_(A, rec) {
   var alvos = [], nomes = {};
   rec.keys.forEach(function (k) {
     A.blocos.forEach(function (B, bi) {
-      if (!rec.todas && B.titulo !== rec.titulo) return;
+      if (!rec.todas && tituloPadrao_(B.titulo) !== tituloPadrao_(rec.titulo)) return;
       B.rows.forEach(function (R, ri) { if (R.key === k) { alvos.push({ bi: bi, ri: ri }); nomes[k] = R.nome; } });
     });
   });
@@ -813,7 +813,7 @@ function escreverCabecalho_(sh, A, hIdx, mes, ano, n, comoData, corNum) {
     if (comoData) nums.push(d === 1 ? dt : '=' + a1_(hIdx, colDia_(d - 1)) + '+1');
     else nums.push(d);
     dias.push(CFG.DIAS[dt.getDay()]);
-    bgW.push(ehVermelhoData_(dt) ? CFG.COR.VERMELHO : CFG.COR.CINZA_DIA);
+    bgW.push(ehVermelhoData_(dt) ? CFG.COR.VERMELHO : corDiaUtil_(A));
   }
   sh.getRange(hIdx + 1, F1, 1, n).setValues([nums]);
   if (corNum) sh.getRange(hIdx + 1, F1, 1, n).setBackground(corNum);
@@ -849,18 +849,19 @@ function montarAbaNova_(novo, prev, mes, ano, anoAnt) {
   var primeiroBloco = N.blocos.length ? N.blocos[0].hdr : N.vals.length;
   if (N.topo != null) {
     var dm = N.vals[N.topo][colDia_(1)] instanceof Date;
-    /* acima do cabeçalho (linhas 1 a 3): sem textos, anotações e mesclagens do mês anterior; nomes das unidades (última linha) voltam ao azul */
+    /* acima do cabeçalho (linhas 1 a 3): sem textos, anotações e mesclagens do mês anterior; a faixa volta ao azul (padrão antigo: só a última linha) ou ao cinza (padrão novo) */
     var colsTopo = novo.getMaxColumns() - F1 + 1;
     novo.getRange(1, F1, novo.getMaxRows(), colsTopo).clearNote(); /* anotações do mês anterior não valem no mês novo */
     if (N.topo > 0) {
       var acima = novo.getRange(1, F1, N.topo, colsTopo);
       acima.breakApart().clearContent();
       var uni = novo.getRange(N.topo, F1, 1, colsTopo);
-      uni.clear().setBackground(CFG.COR.AZUL);
+      if (padraoNovo_(N)) acima.setBackground(CFG.COR.OUTRA_UNID).setFontColor(CFG.COR.PRETO); /* padrão novo: toda a faixa do topo em cinza, mantendo a fonte */
+      else uni.clear().setBackground(CFG.COR.AZUL);
       novo.getRange(1, F1, N.topo, n).setBorder(true, true, true, true, false, false, CFG.COR.PRETO, SpreadsheetApp.BorderStyle.SOLID);
     }
     var grad = novo.getName().indexOf(CFG.TIPO_GRAD) >= 0 && novo.getName().indexOf(CFG.TIPO_CNDT) < 0; /* Cndt e Praia não importa a Guarnição: datas em azul */
-    escreverCabecalho_(novo, N, N.topo, mes, ano, n, dm, grad ? CFG.COR.CINZA_CAB : CFG.COR.AZUL);
+    escreverCabecalho_(novo, N, N.topo, mes, ano, n, dm, grad ? CFG.COR.CINZA_CAB : corOutraUnid_(N));
 /* linhas-resumo do topo (OF DIA, CMT GD ... Gragoatá) */
     var rotImp = {};
     GUARNICAO_MAPA.forEach(function (m) { rotImp[m.chave] = true; });
@@ -873,7 +874,7 @@ function montarAbaNova_(novo, prev, mes, ano, anoAnt) {
       var rgS = novo.getRange(i + 1, F1, 1, n).setValues([vals]);
       if (comoData) rgS.setNumberFormat('d');
       if (rotImp[lab]) rgS.setBackground(CFG.COR.CINZA_CAB); /* linhas que vêm da importação: cinza até importar */
-      else rgS.setBackground(CFG.COR.AZUL).setFontColor(CFG.COR.BRANCO); /* linhas manuais (CARCERAGEM FEMININA, OF DIA POMN): azul, aguardando o operador */
+      else rgS.setBackground(corOutraUnid_(N)).setFontColor(fonteCab_(N)); /* linhas manuais (CARCERAGEM FEMININA, OF DIA POMN): cor de outra unidade, aguardando o operador */
     }
   }
 
@@ -884,7 +885,7 @@ function montarAbaNova_(novo, prev, mes, ano, anoAnt) {
     /* só as datas do cabeçalho ficam cinza (até importar a Guarnição) nos blocos que seguem laranja/azul */
     escreverCabecalho_(novo, N, B.hdr, mes, ano, n, dmB, temLaranja ? CFG.COR.CINZA_CAB : null);
     var PB = null;
-    P.blocos.forEach(function (b) { if (b.titulo === B.titulo) PB = b; });
+    P.blocos.forEach(function (b) { if (tituloPadrao_(b.titulo) === tituloPadrao_(B.titulo)) PB = b; });
     var M = [], BG = [], FG = [];
     B.rows.forEach(function (R) {
       var linha = [], bgl = [], fgl = [], ult = [-1, -1];

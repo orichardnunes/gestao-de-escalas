@@ -302,7 +302,7 @@ function analisarTroca_(p, linhas, ignorarId) {
     h0.setHours(0, 0, 0, 0); h0.setDate(h0.getDate() + ant);
     r.data = dt;
     if (dt < h0) throw new Error(ant ? 'O serviço precisa ser pelo menos ' + ant + ' dia(s) à frente: a partir de ' + fmtData_(h0) + '.' : 'A data do serviço já passou.');
-    var mesId = CFG.MESES[dt.getMonth()], b = (p.tipo === TIPO_EXT_ ? blocosExt_() : apiBlocos(mesId, [p.tipo]).blocos).filter(function (x) { return x.titulo === p.titulo; })[0];
+    var mesId = CFG.MESES[dt.getMonth()], b = (p.tipo === TIPO_EXT_ ? blocosExt_() : apiBlocos(mesId, [p.tipo]).blocos).filter(function (x) { return tituloPadrao_(x.titulo) === tituloPadrao_(p.titulo); })[0];
     if (!b) throw new Error('Escala "' + p.titulo + '" não encontrada em ' + mesId + ' ' + p.tipo + '.');
     var info = infoTroca_(mesId, p.tipo, b.hdr, p.iso), ks = norm_(p.sai), ke = norm_(p.entra);
     r.aba = info.aba;
@@ -436,8 +436,8 @@ function atualizarPreviaAposTroca() {
 function hdrPorTitulo_(d, titulo) {
   if (!d || d.tipo === TIPO_EXT_ || !titulo) return d ? d.hdr : null;
   try {
-    var bl = apiBlocos(d.mes, [d.tipo]).blocos, kt = norm_(titulo);
-    var igual = bl.filter(function (b) { return norm_(b.titulo) === kt; })[0];
+    var bl = apiBlocos(d.mes, [d.tipo]).blocos, kt = tituloPadrao_(titulo);
+    var igual = bl.filter(function (b) { return tituloPadrao_(b.titulo) === kt; })[0];
     if (igual) return igual.hdr;
   } catch (e) { /* mantém o hdr gravado */ }
   return d.hdr;

@@ -434,7 +434,7 @@ function mostrarUrlPublica() {
 function webSecaoEscalasMes(tok) {
   sessao_(tok);
   var ms = mesesDasAbas_(), ini = Math.max(0, ms.length - 4), out = [], ant = {};
-  function chave(t) { return norm_(t); }
+  function chave(t) { return tituloPadrao_(t); }
   for (var i = ini; i < ms.length; i++) {
     var m = ms[i], reg = { mes: m.id, tipos: [], notas: [] }, titulosGrad = [];
     ['Grad', 'Cndt e Praia'].forEach(function (t) {

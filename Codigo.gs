@@ -23,7 +23,8 @@ var CFG = {
   COR: {
     SERVICO: '#ffff00', OUTRA: '#00ff00', LARANJA: '#ff9900', AZUL: '#0000ff', QG_PRETA: '#c9daf8', QG_VERM: '#ea9999',
     CINZA_CAB: '#999999', CINZA_DIA: '#cccccc', VERMELHO: '#ff0000', BRANCO: '#ffffff',
-    PRETO: '#000000', SEM_FOLGA: '#c0504d'
+    PRETO: '#000000', SEM_FOLGA: '#c0504d',
+    OUTRA_UNID: '#b7b7b7', DIA_UTIL: '#434343' /* padrão visual a partir de jan/2027: dia de outra unidade em cinza (antes azul) e dia útil em grafite (antes cinza-claro) */
   },
 /* Usadas só se a legenda da aba não for encontrada */
   LEGENDA_PADRAO: {
@@ -362,12 +363,12 @@ function lerAbaBruta_(sh, mes, ano) {
     for (var dd = 1; dd <= A.nDias; dd++) {
       B.gac[dd] = B.gacRow != null ? String(A.bgs[B.gacRow][colDia_(dd)]).toLowerCase() === CFG.COR.LARANJA : !!A.gac[dd];
     }
-    /* o cabeçalho do próprio bloco (laranja = serviço do 21º GAC, azul = outra unidade) manda; se ainda estiver cinza (Guarnição não importada), vale a linha-resumo */
+    /* o cabeçalho do próprio bloco (laranja = serviço do 21º GAC, azul ou, no padrão novo, cinza #b7b7b7 = outra unidade) manda; se ainda estiver cinza-escuro #999999 (Guarnição não importada), vale a linha-resumo */
     B.gacResumo = {}; for (var dr = 1; dr <= A.nDias; dr++) B.gacResumo[dr] = B.gac[dr]; /* só pela linha-resumo (usado pela importação) */
     var nLar = 0, nAzul = 0;
     for (var dh = 1; dh <= A.nDias; dh++) {
       var hb = String(A.bgs[B.hdr][colDia_(dh)]).toLowerCase();
-      if (hb === CFG.COR.LARANJA) nLar++; else if (hb === CFG.COR.AZUL) nAzul++;
+      if (hb === CFG.COR.LARANJA) nLar++; else if (ehOutraUnid_(hb)) nAzul++;
     }
     if (nLar + nAzul > 0) for (var d3 = 1; d3 <= A.nDias; d3++) B.gac[d3] = String(A.bgs[B.hdr][colDia_(d3)]).toLowerCase() === CFG.COR.LARANJA;
     /* supervisor de praia ao Imbuhy (aba Cndt e Praia): os dias de serviço vêm da linha-resumo da aba Grad do mesmo mês (preenchida pela importação da Guarnição) */
@@ -390,7 +391,7 @@ function gacImbuhyGrad_(A) {
     for (var d = 1; d <= A.nDias; d++) {
       var bg = String(G.bgs[S.r][colDia_(d)]).toLowerCase();
       out[d] = bg === CFG.COR.LARANJA;
-      if (bg === CFG.COR.LARANJA || bg === CFG.COR.AZUL) marcados++;
+      if (bg === CFG.COR.LARANJA || ehOutraUnid_(bg)) marcados++;
     }
     return marcados ? out : null;
   } catch (e) { return null; }
@@ -401,6 +402,29 @@ function baseResumo_(txt) {
   var b = semAcento_(txt).replace(/\s+(DESARMADO|ARMADO)\s*$/, '').replace(/\s*QG AD\/1\s*$/, '').replace(/\s*(GRAGOATA|QG)\s*$/, '').trim(); /* “SD GD QG AD/1 Desarmado” usa a mesma linha-resumo (dias do 21º GAC) de “SD GD QG AD/1” */
   if (/PRAIA/.test(b) && /IMB[UH]/.test(b)) return 'SUPERVISOR DE PRAIA AO IMBUHY'; /* aceita “… IMBUHY”, “… AO IMBUHY”, “IMBHUY”, “IMBUÍ” */
   return b === 'SD GD' ? 'GD' : b;
+}
+
+/* ----- padrão visual das abas: antigo (até dez/2026: azul / cinza-claro) e novo (a partir de jan/2027: cinza / grafite). Cada aba é lida e escrita no seu próprio padrão */
+function padraoNovo_(A) { /* algum dia útil em grafite na linha dos dias da semana */
+  if (A.novoPadrao != null) return A.novoPadrao;
+  var linhas = (A.topo != null ? [A.topo + 1] : []).concat(A.blocos.map(function (B) { return B.wk; }));
+  A.novoPadrao = linhas.some(function (r) {
+    for (var d = 1; d <= A.nDias; d++) if (String(A.bgs[r][colDia_(d)]).toLowerCase() === CFG.COR.DIA_UTIL) return true;
+    return false;
+  });
+  return A.novoPadrao;
+}
+function corOutraUnid_(A) { return padraoNovo_(A) ? CFG.COR.OUTRA_UNID : CFG.COR.AZUL; }
+function corDiaUtil_(A) { return padraoNovo_(A) ? CFG.COR.DIA_UTIL : CFG.COR.CINZA_DIA; }
+function fonteCab_(A) { return padraoNovo_(A) ? CFG.COR.PRETO : CFG.COR.BRANCO; }
+function ehOutraUnid_(cor) { return cor === CFG.COR.AZUL || cor === CFG.COR.OUTRA_UNID; }
+
+/** título para comparar escalas entre meses: o padrão novo encurtou alguns títulos (a escala é a mesma) */
+function tituloPadrao_(t) {
+  var x = norm_(t), s = semAcento_(x).replace(/\s+/g, ' ').trim();
+  if (/^ADJ(UNTO)?( AO)? OF(ICIAL)? DE DIA$|^ADJ OF DIA$/.test(s)) return 'ADJ OF DIA';
+  if (/^POMN\b.*(CT|CONTROLE|VERM)/.test(s)) return 'POMN / CT ESTRD';
+  return x;
 }
 
 function diaDe_(v) { /* célula de cabeçalho -> nº do dia (aceita Date) */
@@ -441,7 +465,7 @@ function dataDia_(A, d) { return new Date(A.ano, A.mes, d); }
 function vermelho_(A, B, d) {
   var bg = String(A.bgs[B.wk][colDia_(d)]).toLowerCase();
   if (bg === CFG.COR.VERMELHO) return true;
-  if (bg === CFG.COR.CINZA_DIA || bg === CFG.COR.BRANCO) return false;
+  if (bg === CFG.COR.CINZA_DIA || bg === CFG.COR.DIA_UTIL || bg === CFG.COR.BRANCO) return false;
   return ehVermelhoData_(dataDia_(A, d));
 }
 
@@ -583,7 +607,7 @@ function mnuSobre() {
     '<li>Cada aba tem blocos (uma escala por bloco: OF DIA, CMT GD, CB GD, SD GD, PoMN, QG AD/1…), uma linha por militar e uma coluna por dia.</li>' +
     '<li>Colunas fixas: A (ano/rótulo), B (Cal/FRI), C (turma/nº de ordem), D (subunidade), E (graduação e nome). Os dias começam na coluna F.</li>' +
     '<li>Cada célula do dia guarda a <b>folga</b>: dias do mesmo tipo (escala preta ou vermelha — sáb, dom, feriado) sem tirar serviço. O “0” é o dia de serviço; nos dias seguintes a fórmula soma +1. Quem tem a maior folga é o próximo; empate = o mais moderno.</li>' +
-    '<li>Cabeçalho do topo: laranja = dia do 21º GAC na escala da Guarnição; azul = outra unidade; cinza = ainda não carregado.</li></ul>' +
+    '<li>Cabeçalho do topo: laranja = dia do 21º GAC na escala da Guarnição; cinza-claro (azul nas abas até dez/2026) = outra unidade; cinza-escuro = ainda não carregado.</li></ul>' +
     '<h3>Regras que o módulo respeita</h3><ul>' +
     '<li>Adicionar serviços nunca mexe em dias até hoje; retirar vale de hoje em diante.</li>' +
     '<li>Folga mínima entre dois serviços do mesmo militar (em qualquer escala e entre meses): 48 h (padrão) = 2 dias livres (serviço no dia 14, primeiro dia possível 17).</li>' +
@@ -617,7 +641,7 @@ function mnuSobre() {
     '<h2>📥 Importar escala da Guarnição</h2>' +
     '<p><b>Aba de destino:</b> escolhida numa lista dentro da própria janela de importação (vem selecionada a aba “&lt;Mês&gt; Grad” aberta). <b>Via Google Drive:</b> lê direto a planilha da Guarnição (acha a aba pelo título “ESCALAS DE SERVIÇO – MÊS DE ANO”, mesmo que o nome da aba esteja desatualizado). ' +
     '<b>Via documento:</b> PDF, xlsx, xls, ods ou csv; mostra a tabela lida, onde você corrige qualquer célula e o tipo (PRETA/VERM) antes de aplicar. ' +
-    'A importação pinta as linhas OF DIA QG / CMT GD QG / CB GD QG / SD GD QG / MOTORISTA À POMN do topo (laranja = 21º GAC, azul = outra unidade), cria a fórmula de folga dos blocos QG AD/1 só nos dias laranja e confere o tipo do dia; se divergir, escolha “refazer fórmulas” ou “manter os tipos atuais”. ' +
+    'A importação pinta as linhas OF DIA QG / CMT GD QG / CB GD QG / SD GD QG / MOTORISTA À POMN do topo (laranja = 21º GAC, cinza-claro — azul nas abas até dez/2026 — = outra unidade), cria a fórmula de folga dos blocos QG AD/1 só nos dias laranja e confere o tipo do dia; se divergir, escolha “refazer fórmulas” ou “manter os tipos atuais”. ' +
     'Se a Guarnição ainda não publicou o mês, o módulo avisa.</p>' +
     '<h2>🧱 Colunas inseridas nas abas do mês</h2>' +
     '<p>Pode inserir colunas à esquerda do nome (como a coluna DISP): o módulo detecta sozinho onde estão os dias, o nome e a SU em cada aba e ajusta a leitura, a escrita e as fórmulas. ' +

@@ -168,8 +168,12 @@ function dividirNotaOutraEscala_(nota) {
   return m ? { chave: chaveEscalaNota_(m[1]), quem: m[2].trim() } : { chave: chaveEscalaNota_(t), quem: '' };
 }
 
+/** título novo "POMN / CT ESTRD" vale para as duas escalas: em dia vermelho a anotação é do controle de acesso à estrada; em dia útil, dos portões */
+function chavePomnDia_(chave, verm) { return /^POMN\b.*CT\s*ESTRD/.test(chave) ? (verm ? 'CT ESTRADA' : 'POMN') : chave; }
+
 function alternativasDia_(ctx, d) {
-  var dia = d.getDate(), c = colDia_(dia), vistos = {};
+  var dia = d.getDate(), c = colDia_(dia), vistos = {}, Gv = carregarAbaPrevia_(ctx, d, CFG.TIPO_GRAD);
+  var vermDia = Gv && Gv.topo != null ? String(Gv.bgs[Gv.topo + 1][c]).toLowerCase() === CFG.COR.VERMELHO : ehVermelhoData_(d);
   [CFG.TIPO_GRAD, CFG.TIPO_CNDT].forEach(function (tipo) {
     var A = carregarAbaPrevia_(ctx, d, tipo);
     if (!A) return;
@@ -177,7 +181,7 @@ function alternativasDia_(ctx, d) {
       B.rows.forEach(function (R) {
         if (num_(A.vals[R.r][c]) !== 0 || ehAfastLegenda_(A, R.r, c)) return;
         if (String(A.bgs[R.r][c]).toLowerCase() !== A.leg.outra.bg) return;
-        var nota = A.notas[R.r][c], dn = dividirNotaOutraEscala_(nota), chave = dn.chave, nome0 = R.nome.replace(/\s+/g, ' ').trim();
+        var nota = A.notas[R.r][c], dn = dividirNotaOutraEscala_(nota), chave = chavePomnDia_(dn.chave, vermDia), nome0 = R.nome.replace(/\s+/g, ' ').trim();
         /* qualquer "0" verde (com ou sem anotação): o militar está em outra escala e não conta nesta */
         if (!vistos['v|' + nome0]) { vistos['v|' + nome0] = true; PREVIA_VERDE_.push([serialData_(d), nome0]); }
         if (!chave) return;
@@ -418,7 +422,36 @@ function ajustarLayoutFormula_(f) {
   return out;
 }
 
-function ajustarFormulaPrevia_(f) { return ajustarLayoutFormula_(excluirVerdes_(zeroNumerico_(estenderDia31_(cbDiaParaX_(opcionaisParaX_(normalizarHelpers_(trocarRefsCache_(f)))))))); }
+/**
+ * Títulos das escalas nas abas do mês: aceita o padrão antigo (até dez/2026) e o novo (a partir de jan/2027) na mesma fórmula, pois a semana pode atravessar a virada.
+ *  - "ADJUNTO AO OFICIAL DE DIA" -> "ADJ OF DIA"; "PoMN (Preta) / Ct Aces Estr (Vermelha)" -> "POMN / CT ESTRD";
+ *  - Cndt e Praia: o título saiu da coluna C (nº) e foi para a E (nome).
+ * Procura primeiro o que a fórmula já procurava; se não achar, o do padrão novo. Idempotente.
+ */
+function titulosNovos_(f) {
+  if (!/INDIRECT/i.test(f)) return f;
+  /* trecho INDIRECT(...) com parênteses balanceados a partir de i; '' se não fechar */
+  function trechoIndirect(i) {
+    for (var j = f.indexOf('(', i), n = 0, asp = false; j >= 0 && j < f.length; j++) {
+      var ch = f.charAt(j);
+      if (ch === '"') asp = !asp;
+      else if (!asp && ch === '(') n++;
+      else if (!asp && ch === ')' && --n === 0) return f.substring(i, j + 1);
+    }
+    return '';
+  }
+  var re = /(lbl\s*([,;])\s*)MATCH\(\s*(rotulo|"CONDUTOR DE TURISMO"|"SUPERVISOR DE PRAIA FBRB"|"PoMN \(Preta\)"\s*&\s*CHAR\(10\)\s*&\s*"Ct Aces Estr \(Vermelha\)")\s*[,;]\s*(?=INDIRECT\()/i, m = re.exec(f);
+  if (!m) return f; /* já convertida (lbl começa por IFERROR) ou outra escala */
+  var alvo = m[3], ini = m.index, pos = ini + m[0].length, ind = trechoIndirect(pos), fim = /^\s*[,;]\s*0\s*\)/.exec(f.substr(pos + ind.length)), s = m[2];
+  if (!ind || !fim) return f;
+  var novo;
+  if (alvo === 'rotulo') { if (!/rotulo\s*[,;]\s*"ADJUNTO AO"/i.test(f)) return f; novo = 'MATCH("ADJ OF DIA"' + s + ' ' + ind + s + ' 0)'; }
+  else if (/^"PoMN/i.test(alvo)) novo = 'MATCH("POMN*CT*"' + s + ' ' + ind + s + ' 0)';
+  else novo = 'MATCH(' + alvo + s + ' ' + ind.replace(/ADDRESS\(\s*1\s*([,;])\s*3\s*\+/g, 'ADDRESS(1$1 5+').replace(/"'!C:C"/g, '"\'!E:E"') + s + ' 0)';
+  return f.substring(0, ini) + m[1] + 'IFERROR(MATCH(' + alvo + s + ' ' + ind + s + ' 0)' + s + ' ' + novo + ')' + f.substr(pos + ind.length + fim[0].length);
+}
+
+function ajustarFormulaPrevia_(f) { return titulosNovos_(ajustarLayoutFormula_(excluirVerdes_(zeroNumerico_(estenderDia31_(cbDiaParaX_(opcionaisParaX_(normalizarHelpers_(trocarRefsCache_(f))))))))); }
 
 
 /* ============================================================ PERMANÊNCIA PNR (escala na aba Grad, em tempo real) */
@@ -486,8 +519,9 @@ function preencherCbDia_(sh) {
 var ALTERNATIVAS_ALIAS_ = [
   [/^SENTINELA.*DESARMADO/, '^SD GD QG.*DESARMADO', { x: 1 }],
   [/^SENTINELA/, '^(SD GD QG|SENTINELA)', { sem: 'DESARMADO', x: 1 }],
+  [/^ADJ OF/, '^ADJ(UNTO)?( AO)? OF', { x: 1 }],
   [/^PORTAO/, '^POMN', { x: 1 }],
-  [/^CONTROLE DE ACESSO/, '^POMN.*(VERM|CT ESTRADA)', { x: 1 }], /* só quando a anotação cita a escala vermelha (Ct Estrada); "POMN (esc preta)" vale só para os portões */
+  [/^CONTROLE DE ACESSO/, '^(CT ESTRADA|POMN.*(VERM|CT ESTRADA))', { x: 1 }], /* só quando a anotação cita a escala vermelha (Ct Estrada); "POMN (esc preta)" vale só para os portões */
   [/^SUPERVISOR DE PRAIA AO IMB/, '^SUPERVISOR DE PRAIA.*IMB', { x: 1 }],
   [/^SUPERVISOR$/, '^SUPERVISOR DE PRAIA FBRB', { x: 1 }],
   [/^CONDUTOR DE TURISMO/, '^CONDUTOR DE TURISMO', { x: 1 }]

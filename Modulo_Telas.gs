@@ -88,7 +88,7 @@ function calendarioCalc_(delta, filtro) {
         keys[R.key] = true;
         for (var d = 1; d <= n; d++) if (classeCel_(A, R.r, colDia_(d)) === 'afast' && num_(A.vals[R.r][colDia_(d)]) !== 0) afastPorDia[d - 1][R.key] = true;
       });
-      if (filtro && B.titulo !== filtro) return;
+      if (filtro && tituloPadrao_(B.titulo) !== tituloPadrao_(filtro)) return;
       var prev = previstoBloco_(A, B);
       for (var dd = 1; dd <= n; dd++) {
         var p = prev[dd - 1];
@@ -120,7 +120,7 @@ function webFila(titulo) {
   ativarMemoLer_();
   return cacheTela_('FQ|' + norm_(titulo), 60, function () {
     var achou = null;
-    abasMes_(0).forEach(function (o) { o.A.blocos.forEach(function (B) { if (!achou && B.titulo === titulo) achou = { A: o.A, B: B }; }); });
+    abasMes_(0).forEach(function (o) { o.A.blocos.forEach(function (B) { if (!achou && tituloPadrao_(B.titulo) === tituloPadrao_(titulo)) achou = { A: o.A, B: B }; }); });
     if (!achou) throw new Error('Escala não encontrada neste mês.');
     var A = achou.A, B = achou.B, d = diaHojeEm_(A), c = colDia_(d), ok = [], serv = [], af = [];
     B.rows.forEach(function (R) {

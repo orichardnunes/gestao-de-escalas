@@ -1,7 +1,7 @@
 /**
  * MÓDULO BRIGADA 1.0 — Modulo_Importar.gs
  * Importar a escala da Guarnição (AD/1) para a aba "<Mês> Grad":
- *  - linhas-resumo do topo (OF DIA / CMT GD / CB GD / GD GRAGOATÁ, MOTORISTA À POMN): laranja = 21º GAC, azul = outra unidade;
+ *  - linhas-resumo do topo (OF DIA / CMT GD / CB GD / GD GRAGOATÁ, MOTORISTA À POMN): laranja = 21º GAC, cinza #b7b7b7 (azul nas abas até dez/2026) = outra unidade;
  *  - blocos "QG AD/1": fórmulas de folga só nos dias laranja;
  *  - tipo do dia (PRETA/VERM) conferido com a aba.
  * Depende de Codigo.gs e Modulo_Escala.gs.
@@ -152,7 +152,7 @@ function apiImportarLinhas(destNome, linhas, opcoes, aplicar) {
     dias.forEach(function (dd) {
       var om = (porDia[dd].cols[k] || '');
       if (ehProprio_(om)) laranja.push(dd); else azul.push(dd);
-      plano.push({ r: S.r, d: dd, cor: ehProprio_(om) ? CFG.COR.LARANJA : CFG.COR.AZUL });
+      plano.push({ r: S.r, d: dd, cor: ehProprio_(om) ? CFG.COR.LARANJA : corOutraUnid_(A) });
     });
     relEsc.push({ rotulo: m.rotulo, gac: laranja, outra: azul.length });
     texto.push('▸ ' + m.rotulo + ': 21º GAC em ' + laranja.length + ' dia(s)' + (laranja.length ? ' (' + laranja.join(', ') + ')' : '') + ' · outra unidade/sem serviço em ' + azul.length + '.');
@@ -185,10 +185,10 @@ function apiImportarLinhas(destNome, linhas, opcoes, aplicar) {
     }
     var porCor = {};
     plano.forEach(function (p) { (porCor[p.cor] = porCor[p.cor] || []).push(a1_(p.r, colDia_(p.d))); });
-    Object.keys(porCor).forEach(function (cor) { sh.getRangeList(porCor[cor]).setBackground(cor).setFontColor(CFG.COR.BRANCO); });
+    Object.keys(porCor).forEach(function (cor) { sh.getRangeList(porCor[cor]).setBackground(cor).setFontColor(fonteCab_(A)); });
     if (A.topo != null) {
       var topo = dias.map(function (dd) { return a1_(A.topo, colDia_(dd)); });
-      sh.getRangeList(topo).setBackground(CFG.COR.AZUL).setFontColor(CFG.COR.BRANCO);
+      sh.getRangeList(topo).setBackground(corOutraUnid_(A)).setFontColor(fonteCab_(A));
     }
     SpreadsheetApp.flush();
     if (diverge.length && opcoes.tipos === 'refazer') refazerTipos_(sh, A, diverge);
@@ -224,7 +224,7 @@ function refazerTipos_(sh, A, diverge) {
     linhasSemana.forEach(function (r) { (x.fonte ? verm : cinza).push(a1_(r, colDia_(x.d))); });
   });
   if (verm.length) sh.getRangeList(verm).setBackground(CFG.COR.VERMELHO);
-  if (cinza.length) sh.getRangeList(cinza).setBackground(CFG.COR.CINZA_DIA);
+  if (cinza.length) sh.getRangeList(cinza).setBackground(corDiaUtil_(A));
   /* fundo neutro das células do corpo acompanha o novo tipo */
   var vr = [], br = [];
   A.blocos.forEach(function (B) {
@@ -264,13 +264,13 @@ function ajustarBlocosQG_(sh) {
     if (!S) return;
     for (var dc = 1; dc <= A.nDias; dc++) {
       var lar = String(A.bgs[S.r][colDia_(dc)]).toLowerCase() === CFG.COR.LARANJA;
-      sh.getRange(B.hdr + 1, colDia_(dc) + 1).setBackground(lar ? CFG.COR.LARANJA : CFG.COR.AZUL).setFontColor(CFG.COR.BRANCO);
+      sh.getRange(B.hdr + 1, colDia_(dc) + 1).setBackground(lar ? CFG.COR.LARANJA : corOutraUnid_(A)).setFontColor(fonteCab_(A));
     }
   });
   A.blocos.forEach(function (B) {
     if (B.kind !== 'qg') return;
     /* dias do cabeçalho: laranja = 21º GAC, azul = outra unidade */
-    for (var dh = 1; dh <= A.nDias; dh++) sh.getRange(B.hdr + 1, colDia_(dh) + 1).setBackground(B.gacResumo[dh] ? CFG.COR.LARANJA : CFG.COR.AZUL).setFontColor(CFG.COR.BRANCO);
+    for (var dh = 1; dh <= A.nDias; dh++) sh.getRange(B.hdr + 1, colDia_(dh) + 1).setBackground(B.gacResumo[dh] ? CFG.COR.LARANJA : corOutraUnid_(A)).setFontColor(fonteCab_(A));
     B.rows.forEach(function (R) {
       for (var d = 1; d <= A.nDias; d++) {
         var c = colDia_(d), forma = A.forms[R.r][c], val = A.vals[R.r][c], a1 = a1_(R.r, c), vazio = forma === '' && val === '';
@@ -300,7 +300,7 @@ function ajustarBlocosQG_(sh) {
   SpreadsheetApp.flush();
   try { recalcPrevisto_(sh); } catch (e) { /* conferência do efetivo é opcional */ }
   return { novos: novos, removidos: removidos, preservados: preservados, texto: 'QG AD/1: ' + novos + ' célula(s) de folga criada(s), ' + removidos + ' limpa(s) em dia de outra unidade' +
-    (preservados ? ', ' + preservados + ' "0" mantido(s) em dia azul (confira)' : '') };
+    (preservados ? ', ' + preservados + ' "0" mantido(s) em dia de outra unidade (confira)' : '') };
 }
 
 /* ============================================================ CAIXA */

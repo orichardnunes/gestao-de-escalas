@@ -305,7 +305,7 @@ function tabelasExternas_(datas) {
     if (!MT) avisos.push('Motorista (garagem): aba de ' + fmtData_(dt) + ' não encontrada no arquivo.');
     mt.push([s, MT ? MT.dia : '', MT ? MT.pomn : '']);
   });
-  return { of: of, trc: trc, at: at, mt: mt, avisos: avisos, sgt: sgt, verdes: EXT_VERDES_.slice(0, 599), alt: EXT_ALT_.slice(0, 199) };
+  return { of: of, trc: trc, at: at, mt: mt, avisos: avisos, sgt: sgt, verdes: EXT_VERDES_.slice(0, 599), alt: EXT_ALT_.slice(0, 199).map(function (x) { return [x[0], chavePomnDia_(x[1], ehVermelhoData_(new Date(1899, 11, 30 + Number(x[0])))), x[2]]; }) };
 }
 
 function escreverTabelasExternas_(sh, tabelas) {

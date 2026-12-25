@@ -24,7 +24,7 @@ function apiQuantitativoOpcoes(meses, tipos) {
       if (!sh) return;
       var A = lerAba_(sh);
       A.blocos.forEach(function (B) {
-        var k = t + '|' + B.titulo;
+        var k = t + '|' + tituloPadrao_(B.titulo);
         if (!escalas[k]) { escalas[k] = { id: k, tipo: t, titulo: B.titulo }; ordem.push(k); }
         B.rows.forEach(function (R) { if (!militares[R.key]) militares[R.key] = { key: R.key, nome: R.nome, sub: R.sub }; });
       });
@@ -91,7 +91,7 @@ function calcularQuantitativo_(p) {
       var donos = {}; /* aba|key|dia -> true (zero próprio) */
       var verdes = [];
       A.blocos.forEach(function (B) {
-        if (!escSel[t + '|' + B.titulo]) return;
+        if (!escSel[t + '|' + tituloPadrao_(B.titulo)]) return;
         B.rows.forEach(function (R) {
           for (var d = dIni; d <= dFim; d++) {
             var c = colDia_(d);

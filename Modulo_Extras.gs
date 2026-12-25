@@ -409,7 +409,7 @@ function apiMover(p, aplicar) {
   if (!p.hdrs || !p.hdrs.length) throw new Error('Marque ao menos uma escala.');
   if (p.acao === 'transferir' && CFG.SUBUNIDADES.indexOf(p.su) < 0) throw new Error('Escolha a nova subunidade.');
   var key = norm_(p.nome), A0 = lerAba_(sh0), titulos = [], meses = [A0], avisos = [];
-  A0.blocos.forEach(function (B) { if (p.hdrs.indexOf(B.hdr) >= 0) titulos.push(B.titulo); });
+  A0.blocos.forEach(function (B) { if (p.hdrs.indexOf(B.hdr) >= 0) titulos.push(tituloPadrao_(B.titulo)); });
   if (p.cascata) {
     var cur = A0;
     for (var g = 0; g < 14; g++) {
@@ -422,7 +422,7 @@ function apiMover(p, aplicar) {
   var plano = [];
   meses.forEach(function (A) {
     A.blocos.forEach(function (B) {
-      if (titulos.indexOf(B.titulo) < 0) return;
+      if (titulos.indexOf(tituloPadrao_(B.titulo)) < 0) return;
       var R = null;
       B.rows.forEach(function (x) { if (x.key === key) R = x; });
       if (!R) { if (A === A0) throw new Error('"' + p.nome + '" não consta em ' + B.titulo + '.'); return; }
