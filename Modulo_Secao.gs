@@ -389,7 +389,7 @@ function webSecaoImportar(tok, aba, url, opcoes, aplicar) {
 
 function webSecaoVerificar(tok) {
   sessao_(tok);
-  var faltam = funcoesEsperadas_().filter(function (n) { return typeof globalThis[n] !== 'function'; }), abas = [], legenda = null;
+  var faltam = funcoesEsperadas_().filter(function (n) { return typeof globalThis[n] !== 'function'; }), abas = [];
   ss_().getSheets().forEach(function (sh) {
     var nm = nomeAba_(sh.getName());
     if (!nm || sh.isSheetHidden()) return;

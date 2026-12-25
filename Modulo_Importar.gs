@@ -215,7 +215,6 @@ function apiImportarLinhas(destNome, linhas, opcoes, aplicar) {
 
 /** Ajusta cabeçalhos de dia (vermelho/cinza) e recalcula as fórmulas de folga com os novos tipos. */
 function refazerTipos_(sh, A, diverge) {
-  var F1 = colDia_(1) + 1;
   var linhasSemana = [];
   if (A.topo != null) linhasSemana.push(A.topo + 1);
   A.blocos.forEach(function (B) { linhasSemana.push(B.wk); });

@@ -149,7 +149,7 @@ function webInicio() {
   return {
     avisos: avisosAtivos_(c), agoraMin: hoje.getHours() * 60 + hoje.getMinutes(), urlApp: urlAppTrocas_(), novidades: c.novidades, novidadesVer: c.novidadesVer,
     hoje: ymd_(hoje), min: ymd_(min), fim: meses[meses.length - 1].fim, meses: meses,
-    cfg: { titulo: c.titulo, subtitulo: c.subtitulo, biTitulo: c.biTitulo, biIntegral: c.biIntegral, biParcial: c.biParcial, biNota: c.biNota, biSemana: c.biSemana, biExc: c.biExc, escalaUrl: c.escalaUrl, antecedencia: c.antecedencia, visAtiva: c.visEscalas.length > 0 },
+    cfg: { titulo: c.titulo, subtitulo: c.subtitulo, biTitulo: c.biTitulo, biIntegral: c.biIntegral, biParcial: c.biParcial, biNota: c.biNota, biSemana: c.biSemana, biExc: c.biExc, escalaUrl: c.escalaUrl, antecedencia: c.antecedencia },
     mil: cad.map(function (x) { return x.full; }), cadOk: cad.length > 0, cadErro: cad.length ? '' : (CAD_ERRO_ || 'a aba "Militares" está vazia'),
     membros: membrosAdm_().filter(function (m) { return m.ativo; }).map(function (m) { return m.nome; })
   };
@@ -356,22 +356,7 @@ function resumoTrocas_() {
   cachePut_(k, res, 30);
   return res;
 }
-function militarDaEscala_(mem, militar) {
-  var kn = norm_(militar), kt = semGrad_(kn);
-  return !!kn && (mem || []).some(function (x) { return mesmoMil_(x, kn); });
-}
-function podeVerEscala_(titulo, mem, militar, adm) {
-  if (adm) return true;
-  var vs = cfgTrocas_().visEscalas.map(norm_);
-  return vs.indexOf(norm_(titulo)) >= 0 && militarDaEscala_(mem, militar);
-}
 function admSessao_(tok) { if (!tok) return false; try { sessao_(tok); return true; } catch (e) { return false; } }
-function checaMilitarCad_(militar) {
-  if (!militar) return '';
-  var cad = cadastroMilitaresSeguro_(), kn = norm_(militar);
-  if (cad.length && !cad.some(function (m) { return norm_(m.full) === kn; })) throw new Error('Escolha um militar cadastrado.');
-  return militar;
-}
 
 /** total de pendentes (selo do ícone "Acompanhar"); usa o resumo em cache */
 function webPendCount() {
@@ -483,7 +468,7 @@ function webCfgGet(tok) {
     blocosExt_().forEach(function (b) { esc[b.titulo] = 1; });
   });
   return {
-    titulo: c.titulo, subtitulo: c.subtitulo, biTitulo: c.biTitulo, biIntegral: c.biIntegral, biParcial: c.biParcial, biNota: c.biNota, biSemana: c.biSemana, biExc: c.biExc, escalaUrl: c.escalaUrl, antecedencia: c.antecedencia, visEscalas: c.visEscalas, notificar: c.notificar, aprov: c.aprov.join(', '), avisos: c.avisos, membrosCancelam: !!c.membrosCancelam, expirarAuto: c.expirarAuto, novidades: c.novidades,
+    titulo: c.titulo, subtitulo: c.subtitulo, biTitulo: c.biTitulo, biIntegral: c.biIntegral, biParcial: c.biParcial, biNota: c.biNota, biSemana: c.biSemana, biExc: c.biExc, escalaUrl: c.escalaUrl, antecedencia: c.antecedencia, notificar: c.notificar, aprov: c.aprov.join(', '), avisos: c.avisos, membrosCancelam: !!c.membrosCancelam, expirarAuto: c.expirarAuto, novidades: c.novidades,
     escalas: Object.keys(esc).sort(),
     membros: membrosAdm_().map(function (m) { return { nome: m.nome, ativo: !!m.ativo, admin: !!m.admin, temSenha: !!m.hash }; }),
     planilha: centralSS_().getUrl(), url: urlAppTrocas_()
@@ -512,8 +497,6 @@ function webCfgSalvar(tok, n) {
   if (JSON.stringify(exc) !== JSON.stringify(c.biExc)) { mud.push('Exceções de expediente: ' + (exc.map(function (x) { return x.iso + '=' + NOMES_[x.tipo]; }).join(', ') || 'nenhuma')); c.biExc = exc; }
   var ant = Math.max(0, Math.min(30, Math.round(Number(n.antecedencia) || 0)));
   troca('antecedencia', ant, 'Antecedência (dias)');
-  var vis = Array.isArray(n.visEscalas) ? n.visEscalas.map(String) : c.visEscalas;
-  if (JSON.stringify(vis) !== JSON.stringify(c.visEscalas)) { mud.push('Escalas com acompanhamento liberado: ' + (vis.join(', ') || 'nenhuma')); c.visEscalas = vis; }
   c.notificar = !!n.notificar;
   var avs = (n.avisos || []).slice(0, 8).map(limparAviso_);
   if (JSON.stringify(avs) !== JSON.stringify(c.avisos || [])) {
@@ -588,17 +571,8 @@ function webEscalaDiaCalc_(iso) {
   return { data: fmtData_(dt) + ' ' + CFG.DIAS[dt.getDay()], escalas: out };
 }
 
-/** serviços de um militar no mês atual e no seguinte (inclui os que pegou por troca) */
-function webEscalaMilitar(nome) {
-  ativarMemoLer_();
-  var kM2 = 'EM|' + norm_(nome) + '|' + verTrocas_(), cm = cacheGet_(kM2);
-  if (cm) return cm;
-  var rM = webEscalaMilitarCalc_(nome);
-  cachePut_(kM2, rM, 90);
-  return rM;
-}
 function webEscalaMilitarCalc_(nome) {
-  var kn = norm_(nome), kt = kn.replace(/^(\d+\s*º?\s*SGT|SD\s*EP|SD\s*EV|CB\s*EP|CB|SGT|ST|TEN|CAP)\s+/, ''), hoje = new Date(), itens = [], achouLinha = '';
+  var kn = norm_(nome), hoje = new Date(), itens = [], achouLinha = '';
   if (!kn) throw new Error('Escolha um militar.');
   function eu(txt) { var k = norm_(txt); return k === kn || k.indexOf(kn) >= 0 || mesmoMil_(k, kn); }
   [0, 1].forEach(function (k) {

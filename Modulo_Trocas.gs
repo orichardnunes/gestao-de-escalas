@@ -115,7 +115,7 @@ function cfgTrocas_() {
     biExc: c.biExc || [], /* exceções por data: [{iso, tipo}] */
     expirarAuto: c.expirarAuto !== false, membrosCancelam: c.membrosCancelam === true, novidadesVer: Number(c.novidadesVer || 1),
     novidades: c.novidades != null ? c.novidades : 'Permuta (troca de mão dupla) na etapa 2.\nAviso do fechamento do BI com contagem regressiva.\nTemas claro, escuro e Tático.\nSolicitações vencidas expiram sozinhas e exclusões podem ser desfeitas.\nBotão Ajuda com tour e glossário.',
-    antecedencia: c.antecedencia != null ? Number(c.antecedencia) : 1, visEscalas: c.visEscalas || []
+    antecedencia: c.antecedencia != null ? Number(c.antecedencia) : 1
   };
   return CFG_MEMO_;
 }
@@ -217,14 +217,6 @@ function acharLinhaTroca_(sh, id) {
   var ids = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues();
   for (var i = 1; i < ids.length; i++) if (String(ids[i][0]) === id) return i + 1;
   return 0;
-}
-
-/** militares (e escalas) do mês, para resolver nomes e escalas em texto livre */
-function contextoTrocas_(mesId) {
-  var tipos = [CFG.TIPO_GRAD, CFG.TIPO_CNDT], op = apiQuantitativoOpcoes([mesId], tipos), esc = [];
-  tipos.forEach(function (t) { apiBlocos(mesId, [t]).blocos.forEach(function (b) { esc.push({ titulo: b.titulo, tipo: t, hdr: b.hdr }); }); });
-  blocosExt_().forEach(function (b) { esc.push({ titulo: b.titulo, tipo: TIPO_EXT_, hdr: b.hdr }); });
-  return { chaves: op.militares, escalas: esc };
 }
 
 var GRAD_RX_ = /^(\d+\s*º?\s*SGT|SD\s*EP|SD\s*EV|CB\s*EP|CB|SGT|ST|TEN|CAP)\s+/;

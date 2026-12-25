@@ -5,16 +5,11 @@
  *  - o que fórmula não enxerga (cores e anotações das células) vem de duas funções personalizadas,
  *    PREVIA_CAL e PREVIA_TROCAS, cujo resultado fica em colunas ocultas da própria aba da prévia
  *    (recalculam a cada minuto: Arquivo > Configurações > Cálculo > "Ao alterar e a cada minuto").
- * Escalas de arquivos externos (Of Dia, Sgt Dia, Manobreiro, Atendimento) ainda usam as abas *_CACHE (próxima etapa).
+ * Escalas de arquivos externos (Of Dia, Sgt Dia, Manobreiro, Atendimento): Modulo_PreviaExt.gs.
  * Depende de Codigo.gs, Modulo_Escala.gs e Modulo_Auditagem.gs.
  */
 
-/* colunas ocultas da prévia (A1): tabela por dia em L:AE e trocas em AG:AJ */
-var PREVIA_LOC = {
-  CAL: { B: 'M', C: 'N', D: 'O', E: 'P', F: 'R', G: 'S', H: 'S' },
-  ESC: { B: 'T', C: 'U', D: 'V', E: 'W', F: 'X', G: 'Y', H: 'Z', I: 'AA', J: 'AB', K: 'AC', L: 'AD', M: 'AE' },
-  TRC: { A: 'AG', B: 'AH', C: 'AI' }
-};
+/* colunas ocultas da prévia: tabela por dia em L:AF e trocas em AG:AJ */
 /* supervisor de praia ao Imbuhy: linha-resumo do topo da aba Grad (vinda da Guarnição) e linha própria na prévia, acima de PERMANÊNCIA PNR BRB */
 var IMBUHY_CHAVE_ = 'SUPERVISOR DE PRAIA AO IMBUHY', IMBUHY_ROTULO_ = 'SUPERVISOR DE PRAIA AO IMBUHY', IMBUHY_ROTULO_ANTIGO_ = 'SUPERVISOR DE PRAIA IMBUHY', PREVIA_IMB_ = [], PREVIA_ALT_ = [], PREVIA_VERDE_ = [], PREVIA_DES_ = [];
 var PREVIA_COR = { PORTAO12: '#a4c2f4', PORTAO24: '#1c4587', CAB_NORMAL: '#cccccc', CAB_VERMELHO: '#cc0000' };
@@ -190,7 +185,7 @@ function alternativasDia_(ctx, d) {
           var tq = resolverNomeNota_(dn.quem, A.chaves, true);
           nome = tq && tq.nome ? tq.nome.replace(/\s+/g, ' ').trim() : dn.quem.toUpperCase();
         }
-        var origem = String(B.titulo || '').replace(/\s+/g, ' ').trim(), id = chave + '|' + nome;
+        var id = chave + '|' + nome;
         if (vistos[id]) return;
         vistos[id] = true;
         PREVIA_ALT_.push([serialData_(d), chave, nome + ' (Ref)']);
@@ -257,22 +252,7 @@ function PREVIA_TROCAS(datas, tick) {
   return out.length ? out : [['', '', '', '']];
 }
 
-/* ============================================================ MIGRAÇÃO DAS FÓRMULAS (sem abas de cache) */
-function trocarRefsCache_(f) {
-  var out = f;
-  out = out.replace(/INDEX\(\s*CAL_CACHE!\$([A-Z])\$2:\$[A-Z]\$500\s*([,;])\s*MATCH\(\s*([^,;()]+?)\s*[,;]\s*CAL_CACHE!\$A\$2:\$A\$500\s*[,;]\s*0\s*\)\s*\)/g,
-    function (m, col, sep, arg) {
-      var lc = PREVIA_LOC.CAL[col];
-      return lc ? 'INDEX($' + lc + '$2:$' + lc + '$8' + sep + ' MATCH(' + arg + sep + ' $L$2:$L$8' + sep + ' 0))' : m;
-    });
-  out = out.replace(/INDEX\(\s*ESCALADOS_CACHE!\$([A-Z]):\$[A-Z]\s*([,;])\s*MATCH\(\s*([^,;()]+?)\s*[,;]\s*ESCALADOS_CACHE!\$A:\$A\s*[,;]\s*0\s*\)\s*\)/g,
-    function (m, col, sep, arg) {
-      var lc = PREVIA_LOC.ESC[col];
-      return lc ? 'INDEX($' + lc + '$2:$' + lc + '$8' + sep + ' MATCH(' + arg + sep + ' $L$2:$L$8' + sep + ' 0))' : m;
-    });
-  out = out.replace(/TROCAS_CACHE!\$([ABC])\$2:\$[ABC]\$500/g, function (m, col) { return '$' + PREVIA_LOC.TRC[col] + '$2:$' + PREVIA_LOC.TRC[col] + '$400'; });
-  return out;
-}
+/* ============================================================ TABELAS AUXILIARES E FÓRMULAS */
 
 /** colunas inseridas à esquerda (ex.: DISP) em cada aba do mês: [data, k Grad, k Cndt e Praia]; as fórmulas da prévia somam esse deslocamento */
 function layoutPrevia_(datas) {
@@ -451,7 +431,7 @@ function titulosNovos_(f) {
   return f.substring(0, ini) + m[1] + 'IFERROR(MATCH(' + alvo + s + ' ' + ind + s + ' 0)' + s + ' ' + novo + ')' + f.substr(pos + ind.length + fim[0].length);
 }
 
-function ajustarFormulaPrevia_(f) { return titulosNovos_(ajustarLayoutFormula_(excluirVerdes_(zeroNumerico_(estenderDia31_(cbDiaParaX_(opcionaisParaX_(normalizarHelpers_(trocarRefsCache_(f))))))))); }
+function ajustarFormulaPrevia_(f) { return titulosNovos_(ajustarLayoutFormula_(excluirVerdes_(zeroNumerico_(estenderDia31_(cbDiaParaX_(opcionaisParaX_(normalizarHelpers_(f)))))))); }
 
 
 /* ============================================================ PERMANÊNCIA PNR (escala na aba Grad, em tempo real) */
@@ -583,11 +563,11 @@ function aplicarAlternativas_(sh) {
   return n;
 }
 
-/** Troca as referências às abas CAL/TROCAS/ESCALADOS_CACHE por fórmulas locais. Devolve {alteradas, externas[]}. */
+/** Atualiza as fórmulas da prévia para a versão atual e refaz as tabelas ocultas e as linhas especiais. Devolve {alteradas}. */
 function migrarPrevia_(sh) {
   garantirGradePrevia_(sh);
   try { formatarDiasVermelhos_(sh); } catch (e) { Logger.log('Formato dos dias vermelhos: ' + e.message); }
-  var lr = sh.getLastRow(), forms = sh.getRange(1, 1, lr, 9).getFormulas(), alteradas = 0, externas = {};
+  var lr = sh.getLastRow(), forms = sh.getRange(1, 1, lr, 9).getFormulas(), alteradas = 0;
   for (var r = 0; r < forms.length; r++) {
     var novos = forms[r].slice(), mudou = false;
     for (var c = 0; c < 9; c++) {
@@ -595,8 +575,6 @@ function migrarPrevia_(sh) {
       if (!f) continue;
       var novo = ajustarFormulaPrevia_(f);
       if (novo !== f) { novos[c] = novo; mudou = true; alteradas++; }
-      var m = /(OF_DIA|SGT_DIA|MANOBREIRO|ATENDIMENTO|CAL|TROCAS|ESCALADOS)_CACHE/.exec(novo);
-      if (m) externas[m[1]] = true;
     }
     if (!mudou) continue;
     /* grava em blocos de células consecutivas que são fórmulas (uma chamada por trecho, em vez de uma por célula) */
@@ -617,7 +595,7 @@ function migrarPrevia_(sh) {
   try { preencherPermanencia_(sh); } catch (e) { Logger.log('Permanência PNR: ' + e.message); }
   try { preencherCbDia_(sh); } catch (e) { Logger.log('CB DIA: ' + e.message); }
   try { aplicarAlternativas_(sh); } catch (e) { Logger.log('Alternativas (outra escala): ' + e.message); }
-  return { alteradas: alteradas, externas: Object.keys(externas) };
+  return { alteradas: alteradas };
 }
 
 function abasPrevia_() {
@@ -625,14 +603,6 @@ function abasPrevia_() {
 }
 
 /* ============================================================ MENU */
-var ABAS_CACHE_ = ['CAL_CACHE', 'TROCAS_CACHE', 'ESCALADOS_CACHE', 'OF_DIA_CACHE', 'SGT_DIA_CACHE', 'MANOBREIRO_CACHE', 'ATENDIMENTO_CACHE'];
-
-function refsCache_(sh) {
-  var lr = sh.getLastRow(), forms = sh.getRange(1, 1, lr, 9).getFormulas(), achou = {};
-  forms.forEach(function (l) { l.forEach(function (f) { var m = f && /([A-Z_]+_CACHE)/.exec(f); if (m) achou[m[1]] = true; }); });
-  return Object.keys(achou);
-}
-
 /** carimbo visível (J1) com a hora da última atualização feita pelo script */
 function carimboPrevia_(sh) {
   var t = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm:ss');
@@ -656,10 +626,9 @@ function pendenciasPrevia_(sh) {
 }
 
 function mnuAtualizarPrevia() {
-  var ui = SpreadsheetApp.getUi();
   try {
     ss_().setRecalculationInterval(SpreadsheetApp.RecalculationInterval.MINUTE);
-    var tot = 0, previas = [], avisos = [], pendentes = {}, objs = [], ajustes = {};
+    var tot = 0, previas = [], avisos = [], objs = [], ajustes = {};
     abasPrevia_().forEach(function (sh) {
       var r;
       try { r = migrarPrevia_(sh); } catch (e) { avisos.push(sh.getName() + ': ' + e.message); return; }
@@ -671,7 +640,6 @@ function mnuAtualizarPrevia() {
       } catch (e) { avisos.push(sh.getName() + ': ' + e.message); }
       try { atualizarTabelasInternas_(sh); } catch (e) { avisos.push(sh.getName() + ': ' + e.message); }
       objs.push(sh);
-      refsCache_(sh).forEach(function (c) { pendentes[c] = true; });
     });
     try { var vg = sincVerdesGuarda_(); (vg.avisos || []).forEach(function (a) { avisos.push('Cores da guarda: ' + a); }); } catch (e) { avisos.push('Cores da guarda: ' + e.message); }
     var novoGatilho = garantirTriggerExternos_();
@@ -680,7 +648,6 @@ function mnuAtualizarPrevia() {
     objs.forEach(function (sh) { previas.push({ nome: sh.getName(), p: pendenciasPrevia_(sh) }); });
     var totPend = previas.reduce(function (a, x) { return a + x.p.n; }, 0);
     var agora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm:ss");
-    var pend = Object.keys(pendentes);
 
     var h = '<h2 style="margin-top:0">Atualizar prévia</h2>' +
       '<p class="mu">Atualizado em ' + agora + '</p>' +
@@ -696,9 +663,6 @@ function mnuAtualizarPrevia() {
       h += '</details>';
     });
     if (avisos.length) h += '<details open><summary class="erro">⚠ Avisos (' + avisos.length + ')</summary><ul>' + avisos.slice(0, 10).map(function (a) { return '<li>' + esc_(a) + '</li>'; }).join('') + '</ul></details>';
-    if (pend.length) h += '<p class="erro">Ainda há fórmulas lendo as abas de cache: ' + esc_(pend.join(', ')) + '.</p>';
-    var existentes = ABAS_CACHE_.filter(function (n) { return ss_().getSheetByName(n); });
-    if (!pend.length && existentes.length) h += '<p class="mu">Abas de cache que não são mais usadas (pode apagá-las): ' + esc_(existentes.join(', ')) + '.</p>';
     h += '<details><summary>Como a prévia se mantém atualizada</summary><ul>' +
       '<li><b>Escalas da própria planilha:</b> tempo real (fórmulas).</li>' +
       '<li><b>Cores e anotações</b> (portões, CB DIA, trocas): a cada alteração da planilha (até 1x a cada 20 s) e a cada 5 min — anotação nova não dispara o aviso de alteração, então pode levar até 5 min ou use “Atualizar prévia”.</li>' +

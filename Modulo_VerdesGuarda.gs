@@ -1,9 +1,8 @@
 /**
  * MÓDULO BRIGADA 1.0 — Modulo_VerdesGuarda.gs
  * Rodada única de "Sincronizar escalas de 3º Sgt (Sgt Dia, Gd e Praia)":
- *  1) limpa as marcas das versões antigas (uma vez);
- *  2) sincroniza as cores (regras em Modulo_Sinc3Sgt.gs; escreve só cores, inclusive no arquivo do Sgt Dia);
- *  3) atualiza a linha de efetivo abaixo de cada escala (Modulo_Efetivo.gs).
+ *  1) sincroniza as cores (regras em Modulo_Sinc3Sgt.gs; escreve só cores, inclusive no arquivo do Sgt Dia);
+ *  2) atualiza a linha de efetivo abaixo de cada escala (Modulo_Efetivo.gs).
  * Roda no menu, no app, a cada alteração da planilha (no máx. 1x a cada 90 s) e no gatilho de 5 min.
  * Depende de Codigo.gs, Modulo_Previa.gs, Modulo_PreviaExt.gs, Modulo_Sinc3Sgt.gs e Modulo_Efetivo.gs.
  */
@@ -27,14 +26,12 @@ function sincVerdesGuarda_() {
 }
 
 function sincVerdesGuarda2_(marca) {
-  var avisos = [], r3 = { pintados: 0, restaurados: 0, porEscala: { sup: 0, qg: 0, cmt: 0, sgt: 0 }, pares: 0 }, ef = 0, limpas = 0;
-  marca('limpeza das marcas antigas');
-  try { limpas = s3LimparAntigas_(avisos); } catch (er) { avisos.push('Limpeza das marcas antigas: ' + er.message); }
+  var avisos = [], r3 = { pintados: 0, restaurados: 0, porEscala: { sup: 0, qg: 0, cmt: 0, sgt: 0 }, pares: 0 }, ef = 0;
   marca('cores');
   r3 = sinc3SgtCores_(avisos, marca);
   try { marca('efetivo dos blocos'); ef = efetivoBlocos_(avisos); } catch (er) { avisos.push('Efetivo dos blocos: ' + er.message); }
   return {
-    pintados: r3.pintados, restaurados: r3.restaurados + limpas, avisos: avisos, alvos: r3.alvos, efetivo: ef,
+    pintados: r3.pintados, restaurados: r3.restaurados, avisos: avisos, alvos: r3.alvos, efetivo: ef,
     sp: { copiadas: r3.porEscala.sup, restauradas: 0, diag: { pares: r3.pares } }, porEscala: r3.porEscala
   };
 }

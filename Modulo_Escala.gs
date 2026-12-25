@@ -735,11 +735,6 @@ function renumerarOrdem_(A, pl, nr) {
 }
 
 /* ============================================================ ABAS MENSAIS */
-function apiCriarAbas(mm, aaaa) {
-  var nomes = criarAbasMes_(Number(mm) - 1, Number(aaaa));
-  return 'Criadas: ' + nomes.join(' e ') + '.' + (INFO_PEND_.length ? '\n\nAfastamentos pendentes lançados:\n' + INFO_PEND_.join('\n') : '') +
-    '\nDigite os zeros/impedimentos do mês, depois use "Adicionar serviços".';
-}
 
 function mnuCriarAbasProximoMes() {
   var hoje = new Date(), alvo = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1), nomes, erro = '';
@@ -797,8 +792,6 @@ function criarAbasMes_(mes, ano) {
   return criadas.map(function (s) { return s.getName(); });
 }
 
-function tipoDataVermelho_(ano, mes, d) { return ehVermelhoData_(new Date(ano, mes, d)); }
-
 function participaNovo_(B, w) {
   if (B.kind === 'qg') return false;
   if (B.kind === 'par3') return w !== 1;
@@ -807,7 +800,7 @@ function participaNovo_(B, w) {
 }
 
 function escreverCabecalho_(sh, A, hIdx, mes, ano, n, comoData, corNum) {
-  var F1 = colDia_(1) + 1, nums = [], dias = [], bgW = [], fgW = [];
+  var F1 = colDia_(1) + 1, nums = [], dias = [], bgW = [];
   for (var d = 1; d <= n; d++) {
     var dt = new Date(ano, mes, d);
     if (comoData) nums.push(d === 1 ? dt : '=' + a1_(hIdx, colDia_(d - 1)) + '+1');
@@ -820,14 +813,20 @@ function escreverCabecalho_(sh, A, hIdx, mes, ano, n, comoData, corNum) {
   sh.getRange(hIdx + 2, F1, 1, n).setValues([dias]).setBackgrounds([bgW]);
 }
 
-/* cor das células de um dia em que o bloco não tem serviço (ex.: segunda no Condutor), copiada de um dia igual (mesmo dia da semana e tipo) da aba anterior */
+/* cor das células de um dia em que o bloco não tem serviço (ex.: segunda no Condutor), copiada de um dia igual (mesmo dia da semana e tipo) da aba anterior.
+ * Só vale cor de dia sem serviço: afastamento, apresentação e serviço (inclusive em outra escala) são do militar naquele mês e não passam para o mês novo; nesse caso procura outro dia e, depois, outra linha do bloco */
 function corDiaSemServico_(P, PB, PR, anoAnt, mes, w, t) {
-  var R = PR || (PB && PB.rows[0]);
-  if (!PB || !R) return null;
+  if (!PB) return null;
+  var L = P.leg, deMilitar = [L.apres.bg, L.servico.bg, L.outra.bg], linhas = (PR ? [PR] : []).concat(PB.rows);
   var mAnt = (mes + 11) % 12;
-  for (var x = 1; x <= P.nDias; x++) {
-    if (new Date(anoAnt, mAnt, x).getDay() !== w || (vermelho_(P, PB, x) ? 1 : 0) !== t || participa_(P, PB, R, x)) continue;
-    return P.bgs[R.r][colDia_(x)];
+  for (var i = 0; i < linhas.length; i++) {
+    var R = linhas[i];
+    for (var x = 1; x <= P.nDias; x++) {
+      if (new Date(anoAnt, mAnt, x).getDay() !== w || (vermelho_(P, PB, x) ? 1 : 0) !== t || participa_(P, PB, R, x)) continue;
+      var c = colDia_(x), bg = String(P.bgs[R.r][c]).toLowerCase();
+      if (ehAfastLegenda_(P, R.r, c) || deMilitar.indexOf(bg) >= 0) continue;
+      return bg;
+    }
   }
   return null;
 }

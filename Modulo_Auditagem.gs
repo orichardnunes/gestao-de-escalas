@@ -71,7 +71,6 @@ function calcularQuantitativo_(p) {
     if (!pessoas[key]) pessoas[key] = { key: key, nome: nome, sub: sub || '', proprios: 0, outra: 0, passados: 0, pegos: 0, porEscala: {} };
     return pessoas[key];
   }
-  var temCnt = false;
   p.meses.forEach(function (m) {
     (p.tipos || []).forEach(function (t) {
       var sh = ss_().getSheetByName(m + ' ' + t);

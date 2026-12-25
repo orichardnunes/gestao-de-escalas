@@ -87,12 +87,6 @@ function onOpen() {
     .addToUi();
 }
 
-/* Fase 2 (em desenvolvimento) */
-function emDesenvolvimento_(nome) {
-  SpreadsheetApp.getUi().alert('Gestão de Escalas',
-    nome + ' ainda está em desenvolvimento (fase 2 do projeto).', SpreadsheetApp.getUi().ButtonSet.OK);
-}
-
 /* ============================================================ UTILITÁRIOS */
 /* ============================================================ COLUNAS INSERIDAS À ESQUERDA (ex.: coluna DISP)
  * O módulo trabalha com o layout padrão (dia 1 na coluna F, nome na E, SU na D, nº na C). Se o operador inserir colunas
@@ -661,7 +655,7 @@ function mnuSobre() {
     '<b>Atualizar prévia:</b> religa as fórmulas à planilha (sem abas de cache) e ativa o recálculo a cada minuto. ' +
     'As escalas feitas na própria planilha (PERMANÊNCIA PNR — bloco “PNR” da aba Grad, com trocas —, ADJ OF DIA, CMT GD, CH PI, CB GD, AUX PI, Condutor, Supervisor, QG AD/1…) são lidas direto das abas do mês em tempo real. ' +
     'Cores e anotações — portões (azul-claro 12h / azul-escuro 24h), CB DIA por posição e trocas de serviço (“*”, nota da célula) — são lidos por script e gravados em colunas ocultas da própria prévia: a cada alteração da planilha (no máximo 1 vez a cada 20 s), a cada 10 min e ao usar Atualizar prévia. Serviços opcionais sem ninguém (Condutor, Controle de acesso, Supervisor e CB DIA com menos vagas) aparecem como X. ' +
-    'Sgt Dia, Manobreiro e Atendimento vêm por IMPORTRANGE (tempo real; o Google pede “Permitir acesso” uma vez por arquivo). Of Dia (cor da célula) e as trocas anotadas nesses arquivos são lidos por um gatilho a cada 10 min e ficam em colunas ocultas da prévia; as abas *_CACHE podem ser apagadas depois de Atualizar prévia.</p>' +
+    'Sgt Dia, Manobreiro e Atendimento vêm por IMPORTRANGE (tempo real; o Google pede “Permitir acesso” uma vez por arquivo). Of Dia (cor da célula) e as trocas anotadas nesses arquivos são lidos por um gatilho a cada 10 min e ficam em colunas ocultas da prévia.</p>' +
     '<h2>✅ Verificação do sistema</h2><p>Confere se todas as funções estão instaladas no projeto, se a legenda foi lida e quais abas mensais existem. Use depois de colar/atualizar o código.</p>';
   mostrarHtml_(h, 'Sobre a Gestão de Escalas', 700, 620);
 }
@@ -673,10 +667,10 @@ function funcoesEsperadas_() {
     'mnuAdicionarServicos', 'mnuRetirarServicos', 'mnuAdicionarAfastamento', 'mnuAdicionarMilitar',
     'mnuPainel', 'mnuBalanceamento', 'apiBalanceamento', 'mnuConferenciaEfetivo', 'apiEfetivoInfo', 'apiEfetivoAplicar', 'recalcPrevisto_', 'mnuTrocaServico', 'apiTrocaInfo', 'apiTroca', 'mnuCentralTrocas', 'apiTrocasEstado', 'apiTrocaDecidir', 'apiTrocasSalvarCfg', 'doGet', 'webSecaoInicio', 'webSecaoPrevia', 'webSecaoDiverg', 'webSecaoAtualizar', 'webSecaoSemanas', 'webSecaoCriar', 'webSecaoPdf', 'webSecaoAbas', 'webSecaoBlocos', 'webSecaoServicos', 'webSecaoAfastamento', 'webSecaoMover', 'webSecaoParadaPrevias', 'webSecaoParadaDias', 'webSecaoParadaSalvar', 'webSecaoGatPrevia', 'webSecaoGatPreviaSalvar', 'webSecaoGatPreviaAtivar', 'webSecaoCriarAbas', 'webSecaoGatAbas', 'webSecaoGatAbasSalvar', 'webSecaoGatAbasOff', 'webSecaoQuantOpcoes', 'webSecaoQuant', 'webSecaoQuantExporta', 'webSecaoBalanc', 'webSecaoEfetivoInfo', 'webSecaoEfetivoAplicar', 'webSecaoMilitar', 'webSecaoImportar', 'webSecaoVerificar', 'webSecaoRemoverPrevias', 'webSecaoEscalasMes', 'webPainelMilitar', 'webCalendario', 'webFila', 'webEfetivo', 'webAfastamentos', 'webExtratoPdf', 'webRiscos', 'webRede', 'webDesempenho', 'webCalorTrocas', 'webUltimasPend', 'atualizarPreviaAposTroca', 'webInicio', 'webDia', 'webSolicitar', 'webAcompanhar', 'webLogin', 'webSair', 'webPendentes', 'webDecidir', 'webPrevia', 'webRelatorio', 'webAuditoria', 'webCfgGet', 'webCfgSalvar', 'aoEditarCentral', 'registrarTroca_', 'decidirTroca_', 'mnuMoverMilitar', 'apiMover', 'mnuExportarPrevia', 'apiExportarPrevia', 'apiPreviasLista', 'mnuConferirPrevia', 'apiConferirPrevia',
     'apiAbas', 'apiBlocos', 'apiServicos', 'apiAfastamento', 'apiMilitar',
-    'mnuAtualizarPrevia', 'mnuAdicionarPrevia', 'mnuDefinirParada', 'mnuGatilhoPrevia', 'gatilhoCriarPrevia', 'apiGatPrevia', 'apiSalvarGatPrevia', 'apiAtivarGatPrevia', 'apiParadaPrevias', 'apiParadaDias', 'apiDefinirParada', 'apiPreviaSemanas', 'apiCriarPrevia', 'atualizarExternosPrevia_', 'preencherPermanencia_', 'garantirLinhaImbuhy_', 'garantirSentinelaDesarmado_', 'infoTrocaExt_', 'gravarNotaExt_', 'blocosExt_', 'preencherCbDia_', 'sincronizarVerdesGuarda_', 'sinc3SgtCores_', 's3LimparAntigas_', 'mnuSincronizar3Sgt', 'webSecaoSincSgt', 'sincVerdesGuarda_', 'efetivoBlocos_', 'efFormatacaoCondicional_', 'sincronizarVerdesTrigger', 'atualizarExternosTrigger', 'atualizarTrocasTrigger', 'atualizarTabelasOnChange', 'atualizarTabelasInternas_', 'PREVIA_CAL', 'PREVIA_TROCAS',
+    'mnuAtualizarPrevia', 'mnuAdicionarPrevia', 'mnuDefinirParada', 'mnuGatilhoPrevia', 'gatilhoCriarPrevia', 'apiGatPrevia', 'apiSalvarGatPrevia', 'apiAtivarGatPrevia', 'apiParadaPrevias', 'apiParadaDias', 'apiDefinirParada', 'apiPreviaSemanas', 'apiCriarPrevia', 'atualizarExternosPrevia_', 'preencherPermanencia_', 'garantirLinhaImbuhy_', 'garantirSentinelaDesarmado_', 'infoTrocaExt_', 'gravarNotaExt_', 'blocosExt_', 'preencherCbDia_', 'sincronizarVerdesGuarda_', 'sinc3SgtCores_', 'mnuSincronizar3Sgt', 'webSecaoSincSgt', 'sincVerdesGuarda_', 'efetivoBlocos_', 'efFormatacaoCondicional_', 'sincronizarVerdesTrigger', 'atualizarExternosTrigger', 'atualizarTrocasTrigger', 'atualizarTabelasOnChange', 'atualizarTabelasInternas_', 'PREVIA_CAL', 'PREVIA_TROCAS',
     'mnuImportarDrive', 'mnuImportarDocumento', 'apiImportarLinhas', 'apiImportarDrive',
     'mnuQuantitativo', 'apiQuantitativo', 'apiExportarQuantitativo', 'calcularQuantitativo_',
-    'mnuCriarAbasProximoMes', 'mnuConfigGatilho', 'apiGatAbas', 'apiDesativarGatilho', 'gatilhoCriarAbas', 'apiCriarAbas',
+    'mnuCriarAbasProximoMes', 'mnuConfigGatilho', 'apiGatAbas', 'apiDesativarGatilho', 'gatilhoCriarAbas',
     'lerAba_', 'colunasExtras_', 'envolverAba_', 'propagarAfast_', 'aplicarPendencias_', 'planejarServicos_', 'planejarRetirada_', 'criarAbasMes_'
   ];
 }

@@ -525,8 +525,6 @@ function apiConferirPrevia(nome) {
 }
 
 /* ============================================================ CONFERÊNCIA DO EFETIVO (embaixo de cada escala) */
-var ROT_PREV_ = 'EFETIVO PREVISTO', ROT_ESC_ = 'EFETIVO ESCALADO';
-
 function mnuConferenciaEfetivo() { mostrarHtml_(CSS_EXTRA_ + HTML_EFET_ + JS_COMUM_ + '<script>' + JS_EFET_ + '</script>', 'Conferência do efetivo', 700, 680); }
 
 /** linhas (0-based) do previsto e do escalado: coladas embaixo do bloco (ou depois de uma linha em branco, no modelo antigo); a linha "escalado" tem a fórmula COUNTIF */
